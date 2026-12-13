@@ -1,0 +1,14 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./secret.sops.yaml
+  - ./ocirepository.yaml
+  - ./helmrelease.yaml
+configMapGenerator:
+  - name: sort-api-scripts
+    files:
+      - ./resources/sort_api.py
+      - ./resources/sort_downloads.py
+generatorOptions:
+  disableNameSuffixHash: true

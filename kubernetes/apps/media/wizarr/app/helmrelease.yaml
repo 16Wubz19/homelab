@@ -1,0 +1,51 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: wizarr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: wizarr
+  interval: 1h
+  values:
+    controllers:
+      wizarr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/wizarrrr/wizarr
+              tag: v2026.10.1
+            env:
+              TZ: America/New_York
+            resources:
+              requests:
+                cpu: 10m
+                memory: 192Mi # actual use ~129Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 512Mi
+    service:
+      app:
+        ports:
+          http:
+            port: 5690
+    # Reached via saltbox nginx (join.example.com) -> envoy-internal, like uptime.example.com
+    route:
+      app:
+        hostnames:
+          - "join.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 5690
+    persistence:
+      data:
+        existingClaim: wizarr
+        globalMounts:
+          - path: /data

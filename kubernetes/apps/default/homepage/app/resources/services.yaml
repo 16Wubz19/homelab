@@ -1,0 +1,267 @@
+---
+- Watch:
+    - Jellyfin:
+        href: https://jellyfin.example.com
+        description: Media Server
+        icon: jellyfin.png
+        widget:
+          type: jellyfin
+          version: 2 # Jellyfin 12 dropped the /emby/ + api_key paths that version 1 uses (404s)
+          url: http://10.0.10.89:30013
+          key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+    - Jellyseerr:
+        href: https://jellyseerr.example.com
+        description: Media Requests
+        icon: jellyseerr.png
+        widget:
+          type: jellyseerr
+          url: http://jellyseerr.media.svc.cluster.local:5055
+          key: "{{HOMEPAGE_VAR_JELLYSEERR_KEY}}"
+    - Live TV (ErsatzTV):
+        href: https://ersatztv.example.com
+        description: 24/7 channels (Jellyfin > Live TV)
+        icon: ersatztv.png
+    - Jellystat:
+        href: https://jellystat.example.com
+        description: Jellyfin watch stats
+        icon: jellystat.png
+    - Wizarr:
+        href: https://join.example.com
+        description: Invite links (Jellyfin + Kavita accounts)
+        icon: wizarr.png
+- Read:
+    - Kavita:
+        href: https://read.example.com
+        description: Comics & Manga Reader
+        icon: kavita.png
+    - Manga (Suwayomi):
+        href: https://manga.example.com
+        description: Find, request & read manga
+        icon: suwayomi.png
+        widget:
+          type: suwayomi
+          url: http://suwayomi.media.svc.cluster.local:4567
+          username: "{{HOMEPAGE_VAR_SUWAYOMI_USERNAME}}"
+          password: "{{HOMEPAGE_VAR_SUWAYOMI_PASSWORD}}"
+    - Mylar3:
+        href: https://mylar.example.com
+        description: Comics Manager
+        icon: mylar.png
+        # needs at least one series: Mylar answers an empty series list with an error ("API error" here)
+        widget:
+          type: mylar
+          url: http://mylar3.media.svc.cluster.local:8090
+          key: "{{HOMEPAGE_VAR_MYLAR_KEY}}"
+    - Audiobookshelf:
+        href: https://audiobooks.example.com
+        description: Audiobooks & podcasts (home / Tailscale)
+        icon: audiobookshelf.png
+- Music & games:
+    - Navidrome:
+        href: https://music.example.com
+        description: Music (home / Tailscale; Subsonic apps)
+        icon: navidrome.png
+    - RomM:
+        href: https://romm.example.com
+        description: Retro games, play in the browser
+        icon: romm.png
+- Photos & apps:
+    - Immich:
+        href: https://photos.example.com
+        description: Photos
+        icon: immich.png
+        widget:
+          type: immich
+          url: http://10.0.10.89:30041
+          key: "{{HOMEPAGE_VAR_IMMICH_KEY}}"
+          version: 2
+    - Vaultwarden:
+        href: https://vaultwarden.example.com
+        description: Password Manager
+        icon: vaultwarden.png
+    - Open WebUI:
+        href: https://chat.example.com
+        description: Local AI chat (4070 / Mac / NAS)
+        icon: open-webui.png
+    - ComfyUI:
+        href: https://comfy.example.com
+        description: Image generation (Flux, desktop 4070) - owner only
+        icon: comfyui.png
+    - Linkwarden:
+        href: https://links.example.com
+        description: Saved pages & bookmarks
+        icon: linkwarden.png
+    - SearXNG:
+        href: https://search.example.com
+        description: Private search
+        icon: searxng.png
+    - Home Assistant:
+        href: https://home.example.com/dashboard-homelab/homelab
+        description: Home automation, 3D printer, scenes (home / Tailscale)
+        icon: home-assistant.png
+    - n8n:
+        href: https://n8n.example.com
+        description: Workflow Automation
+        icon: n8n.png
+- Downloads:
+    - Lidarr:
+        href: https://lidarr.example.com
+        description: Music downloads
+        icon: lidarr.png
+    - LazyLibrarian:
+        href: https://books.example.com
+        description: Book + audiobook downloads
+        icon: lazylibrarian.png
+    - Sonarr:
+        href: https://sonarr.example.com
+        description: TV Manager
+        icon: sonarr.png
+        widget:
+          type: sonarr
+          url: http://sonarr.media.svc.cluster.local:8989
+          key: "{{HOMEPAGE_VAR_SONARR_KEY}}"
+    - Radarr:
+        href: https://radarr.example.com
+        description: Movie Manager
+        icon: radarr.png
+        widget:
+          type: radarr
+          url: http://radarr.media.svc.cluster.local:7878
+          key: "{{HOMEPAGE_VAR_RADARR_KEY}}"
+    - Prowlarr:
+        href: https://prowlarr.example.com
+        description: Indexer Manager
+        icon: prowlarr.png
+        widget:
+          type: prowlarr
+          url: http://prowlarr.media.svc.cluster.local:9696
+          key: "{{HOMEPAGE_VAR_PROWLARR_KEY}}"
+    - SABnzbd:
+        href: https://sabnzbd.example.com
+        description: Usenet Client
+        icon: sabnzbd.png
+        widget:
+          type: sabnzbd
+          url: http://sabnzbd.media.svc.cluster.local:8080
+          key: "{{HOMEPAGE_VAR_SABNZBD_KEY}}"
+    - qBittorrent:
+        href: https://qbit.example.com
+        description: Torrent Client (Fallback)
+        icon: qbittorrent.png
+        widget:
+          type: qbittorrent
+          url: http://qbittorrent.media.svc.cluster.local:8080
+          username: "{{HOMEPAGE_VAR_QBITTORRENT_USERNAME}}"
+          password: "{{HOMEPAGE_VAR_QBITTORRENT_PASSWORD}}"
+    - Bazarr:
+        href: https://bazarr.example.com
+        description: Subtitle Manager
+        icon: bazarr.png
+        widget:
+          type: bazarr
+          url: http://bazarr.media.svc.cluster.local:6767
+          key: "{{HOMEPAGE_VAR_BAZARR_KEY}}"
+    - Lingarr:
+        href: https://lingarr.example.com
+        description: Subtitle Translator
+        icon: mdi-translate-variant
+    - Tdarr:
+        href: https://tdarr.example.com
+        icon: tdarr.png
+        description: GPU transcoding (desktop RTX 4070)
+        widget:
+          type: tdarr
+          url: http://tdarr.media.svc.cluster.local:8265
+    - Cleanuparr:
+        href: https://cleanuparr.example.com
+        description: Removes stalled / fake downloads
+        icon: cleanuparr.png
+    - Checkrr:
+        href: https://checkrr.example.com
+        description: Weekly broken-file scan (report only)
+        icon: mdi-file-alert-outline
+    - Shoko Server:
+        href: https://shoko.example.com
+        description: Anime Metadata Manager
+        icon: shoko.png
+- Servers:
+    - TrueNAS:
+        href: https://truenas.example.com
+        description: NAS Storage
+        icon: truenas.png
+    - ESXi:
+        href: https://esxi.example.com
+        description: Hypervisor Management
+        icon: vmware.png
+    - Portainer:
+        href: https://portainer.example.com
+        description: Docker Manager
+        icon: portainer.png
+        widget:
+          type: portainer
+          url: http://10.0.10.204:9000
+          env: 3
+          key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"
+    - Scrutiny:
+        href: https://scrutiny.example.com
+        description: Drive health (SMART) for the NAS NVMe drives
+        icon: scrutiny.png
+        widget:
+          type: scrutiny
+          url: http://10.0.10.89:31054
+    - Authentik:
+        href: https://auth.example.com
+        description: Identity Provider
+        icon: authentik.png
+- Network:
+    - Technitium:
+        href: https://technitium.example.com
+        description: DNS Server
+        icon: technitium.png
+    - Pi-Hole:
+        href: https://pi.example.com/admin
+        description: DNS Ad Blocker
+        icon: pi-hole.png
+        widget:
+          type: pihole
+          url: http://10.0.10.140
+          version: 6
+          key: "{{HOMEPAGE_VAR_PI_HOLE_KEY}}"
+    - UniFi:
+        href: https://10.0.10.222:8443
+        description: Wi-Fi + switch controller (U7 Lite, USW Pro XG 8)
+        icon: unifi.png
+        widget:
+          type: unifi
+          url: https://unifi.home.svc.cluster.local:8443
+          username: "{{HOMEPAGE_VAR_UNIFI_USER}}"
+          password: "{{HOMEPAGE_VAR_UNIFI_PASS}}"
+    - Speedtest Tracker:
+        href: https://speedtest.example.com
+        description: Internet Speed History
+        icon: speedtest-tracker.png
+    - LAN Speed Test:
+        href: https://librespeed.example.com
+        description: Internal Network Throughput Test
+        icon: librespeed.png
+- Monitoring:
+    - Grafana:
+        href: https://grafana.example.com
+        description: Metrics Dashboard
+        icon: grafana.png
+    - Uptime Kuma:
+        href: https://uptime.example.com
+        description: Uptime Monitor
+        icon: uptime-kuma.png
+    - Status page:
+        href: https://status.example.com
+        description: Public up/down page for family & friends
+        icon: uptime-kuma.png
+    - Ntfy:
+        href: https://ntfy.example.com
+        description: Push Notifications
+        icon: ntfy.png
+    - InfluxDB:
+        href: https://influxdb.example.com
+        description: Time Series DB
+        icon: influxdb.png

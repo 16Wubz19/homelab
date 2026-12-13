@@ -1,0 +1,618 @@
+{
+  "uid": "wubz-website",
+  "title": "Website visitors (example.com)",
+  "tags": ["website", "nginx"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "5m",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Page views",
+      "description": "Pages opened by real people (not bots, not your home network) in the selected time range",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "sum(count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | ip !~ `(192\\.168|10|172\\.(1[6-9]|2[0-9]|3[01]))\\..*` | ua !~ `(?i).*(bot|crawl|spider|slurp|curl|python|wget|go-http|scan|preview|monitor|uptime|kuma|headless|fetch|http-client|okhttp|java/|libwww|googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot).*` | path !~ `.*\\.(css|js|png|ico|svg|xml|txt|jpg|jpeg|webp|gif|woff2?|json|webmanifest)$` [$__range]))",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Visitors",
+      "description": "Different IP addresses that opened a page in the selected time range",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "count(sum by (ip) (count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | ip !~ `(192\\.168|10|172\\.(1[6-9]|2[0-9]|3[01]))\\..*` | ua !~ `(?i).*(bot|crawl|spider|slurp|curl|python|wget|go-http|scan|preview|monitor|uptime|kuma|headless|fetch|http-client|okhttp|java/|libwww|googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot).*` | path !~ `.*\\.(css|js|png|ico|svg|xml|txt|jpg|jpeg|webp|gif|woff2?|json|webmanifest)$` [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Crawler visits",
+      "description": "Requests from known search engines, AI crawlers and web-filter/security vendors",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "sum(count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | regexp `(?i)\"ua\":\"[^\"]*?(?P<bot>googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot)` | bot != \"\" [$__range]))",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Countries",
+      "description": "Countries visitors came from (Cloudflare's guess from their IP)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "count(sum by (country) (count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | ip !~ `(192\\.168|10|172\\.(1[6-9]|2[0-9]|3[01]))\\..*` | ua !~ `(?i).*(bot|crawl|spider|slurp|curl|python|wget|go-http|scan|preview|monitor|uptime|kuma|headless|fetch|http-client|okhttp|java/|libwww|googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot).*` | path !~ `.*\\.(css|js|png|ico|svg|xml|txt|jpg|jpeg|webp|gif|woff2?|json|webmanifest)$` | country != \"\" [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Visits over time",
+      "description": "Page views by people vs crawler requests",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "sum(count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | ip !~ `(192\\.168|10|172\\.(1[6-9]|2[0-9]|3[01]))\\..*` | ua !~ `(?i).*(bot|crawl|spider|slurp|curl|python|wget|go-http|scan|preview|monitor|uptime|kuma|headless|fetch|http-client|okhttp|java/|libwww|googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot).*` | path !~ `.*\\.(css|js|png|ico|svg|xml|txt|jpg|jpeg|webp|gif|woff2?|json|webmanifest)$` [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "People"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "sum(count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | regexp `(?i)\"ua\":\"[^\"]*?(?P<bot>googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot)` | bot != \"\" [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "Crawlers"
+        }
+      ],
+      "interval": "1h",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Most-read pages",
+      "description": "Which pages people opened",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "topk(20, sum by (path) (count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | ip !~ `(192\\.168|10|172\\.(1[6-9]|2[0-9]|3[01]))\\..*` | ua !~ `(?i).*(bot|crawl|spider|slurp|curl|python|wget|go-http|scan|preview|monitor|uptime|kuma|headless|fetch|http-client|okhttp|java/|libwww|googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot).*` | path !~ `.*\\.(css|js|png|ico|svg|xml|txt|jpg|jpeg|webp|gif|woff2?|json|webmanifest)$` [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "path": "Page",
+              "Value": "Count",
+              "Value #A": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Crawlers",
+      "description": "Which bots visited. Look for Lightspeed, Talos/Cisco, Fortinet, Palo Alto, Bitdefender, Googlebot, Bingbot",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "sum by (bot) (count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | regexp `(?i)\"ua\":\"[^\"]*?(?P<bot>googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot)` | bot != \"\" [$__range]))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "bot": "Crawler",
+              "Value": "Count",
+              "Value #A": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Countries",
+      "description": "Where visitors came from",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "topk(20, sum by (country) (count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | ip !~ `(192\\.168|10|172\\.(1[6-9]|2[0-9]|3[01]))\\..*` | ua !~ `(?i).*(bot|crawl|spider|slurp|curl|python|wget|go-http|scan|preview|monitor|uptime|kuma|headless|fetch|http-client|okhttp|java/|libwww|googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot).*` | path !~ `.*\\.(css|js|png|ico|svg|xml|txt|jpg|jpeg|webp|gif|woff2?|json|webmanifest)$` | country != \"\" [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "country": "Country",
+              "Value": "Count",
+              "Value #A": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Came from",
+      "description": "Sites that linked people here (search engines, Discord, etc.)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 21,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "topk(20, sum by (ref) (count_over_time({container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | ip !~ `(192\\.168|10|172\\.(1[6-9]|2[0-9]|3[01]))\\..*` | ua !~ `(?i).*(bot|crawl|spider|slurp|curl|python|wget|go-http|scan|preview|monitor|uptime|kuma|headless|fetch|http-client|okhttp|java/|libwww|googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot).*` | path !~ `.*\\.(css|js|png|ico|svg|xml|txt|jpg|jpeg|webp|gif|woff2?|json|webmanifest)$` | ref != \"\" | ref !~ `https?://(www\\.)?wubz\\.org.*` [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ref": "Referrer",
+              "Value": "Count",
+              "Value #A": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "footer": {
+          "show": false
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "logs",
+      "title": "Recent crawler visits",
+      "description": "Newest first. The time shows when each bot last came by",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "{container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | regexp `(?i)\"ua\":\"[^\"]*?(?P<bot>googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot)` | bot != \"\" | line_format `{{.bot}}  {{.status}}  {{.path}}  {{.country}}  {{.ua}}`",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": false,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "enableLogDetails": true
+      }
+    },
+    {
+      "id": 11,
+      "type": "logs",
+      "title": "Recent visits (people)",
+      "description": "Newest first",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-netflow"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-netflow"
+          },
+          "expr": "{container_name=\"nginx-proxy\"} |= `\"site\":\"example.com\"` | json | method=\"GET\" and status < 400 | ip !~ `(192\\.168|10|172\\.(1[6-9]|2[0-9]|3[01]))\\..*` | ua !~ `(?i).*(bot|crawl|spider|slurp|curl|python|wget|go-http|scan|preview|monitor|uptime|kuma|headless|fetch|http-client|okhttp|java/|libwww|googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider|gptbot|oai-searchbot|chatgpt-user|claudebot|perplexitybot|ccbot|ahrefsbot|semrushbot|mj12bot|dotbot|petalbot|bytespider|lightspeed|talos|cisco|fortiguard|palo ?alto|bitdefender|webroot|brightcloud|symantec|broadcom|zscaler|netcraft|censys|ia_archiver|archive\\.org|facebookexternalhit|twitterbot|slackbot|discordbot|telegrambot|whatsapp|linkedinbot).*` | path !~ `.*\\.(css|js|png|ico|svg|xml|txt|jpg|jpeg|webp|gif|woff2?|json|webmanifest)$` | line_format `{{.country}}  {{.path}}  {{if .ref}}from {{.ref}}{{end}}`",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": false,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "enableLogDetails": false
+      }
+    }
+  ],
+  "description": "Visits to the public homepage/blog, from nginx logs in Loki. No tracking scripts or cookies."
+}

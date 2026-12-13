@@ -1,0 +1,36 @@
+# Jellyfin Auto Collections (ghomasHudson): builds Jellyfin collections from public lists,
+# using ONLY titles already in the library (no Jellyseerr block = never requests/downloads anything).
+crontab: "0 5 * * *"
+timezone: America/New_York
+jellyfin:
+  server_url: http://10.0.10.89:30013
+  api_key: !ENV ${JELLYFIN_API_KEY}
+  user_id: !ENV ${JELLYFIN_USER_ID}
+plugins:
+  imdb_chart:
+    enabled: true
+    clear_collection: true # charts change daily
+    list_ids:
+      - top # IMDb Top 250 movies
+      - moviemeter # most popular movies right now
+      - tvmeter # most popular TV right now
+  letterboxd: { enabled: false, list_ids: [] } # the official Top 250 list was removed from Letterboxd
+  popular_movies: { enabled: false, list_ids: [] } # only matched 2 titles
+  jellyfin_api:
+    enabled: true
+    clear_collection: true
+    list_ids:
+      - minCommunityRating: ["7.5"]
+        includeItemTypes: ["Movie"]
+        sortBy: ["Random"]
+        limit: ["25"]
+        list_name: "Random Gems"
+        list_desc: "25 well-rated movies from the library, reshuffled every night"
+  imdb_list: { enabled: false, list_ids: [] }
+  mdblist: { enabled: false, list_ids: [] }
+  tspdt: { enabled: false, list_ids: [] }
+  bfi: { enabled: false, list_ids: [] }
+  criterion_channel: { enabled: false, list_ids: [] }
+  listmania: { enabled: false, list_ids: [] }
+  trakt: { enabled: false, list_ids: [] }
+  arr: { enabled: false, list_ids: [] }

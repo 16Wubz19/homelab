@@ -1,0 +1,12 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lazylibrarian-media-links
+data:
+  10-media-links: |
+    #!/bin/bash
+    # LinuxServer custom init: app paths as symlinks into the ONE NFS mount, so imports can hardlink.
+    [ -L /books ] || rmdir /books 2>/dev/null; ln -sfn /data/main/books /books
+    [ -L /audiobooks ] || rmdir /audiobooks 2>/dev/null; ln -sfn /data/main/audiobooks /audiobooks
+    [ -L /downloads ] || rmdir /downloads 2>/dev/null; ln -sfn /data/main/downloads /downloads

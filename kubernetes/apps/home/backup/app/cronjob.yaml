@@ -1,0 +1,75 @@
+---
+# Nightly backup of every app PVC in the home namespace (Home Assistant; added 2026-11-30 after the restore test found it missing) to the NAS:
+#   /mnt/main/Media/backups/k8s/<date>/default-<app>.tar.gz  (4 days kept)
+# When you add an app with a PVC here, add it to volumes + volumeMounts below.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: pvc-backup
+spec:
+  schedule: "45 4 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: docker.io/library/alpine:3.24
+              env:
+                - name: NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -u
+                  NS="${NAMESPACE}"; DAY=$(date +%Y-%m-%d); OUT="/backup/k8s/${DAY}"
+                  fail() { wget -q -T 10 -O /dev/null --post-data "k8s backup FAILED for namespace ${NS}: $1" http://ntfy.default.svc.cluster.local/saltbox-watchdog || true; exit 1; }
+                  # GNU tar exits 1 when files change while being read (normal for running apps); only >=2 is a real error
+                  tarok() { tar --warning=no-file-changed --warning=no-file-shrank --warning=no-file-removed --warning=no-file-ignored "$@"; [ $? -le 1 ]; }
+                  apk add --no-cache sqlite tar >/dev/null || fail "could not install sqlite/tar"
+                  mkdir -p "$OUT" || fail "cannot create $OUT on the NAS"
+                  for dir in /data/*; do
+                    app=$(basename "$dir"); stage="/tmp/stage/$app"; mkdir -p "$stage"
+                    # Consistent snapshots of SQLite databases (live files can be mid-write)
+                    find "$dir" -type f \( -name '*.db' -o -name '*.sqlite' -o -name '*.sqlite3' \) | while read -r f; do
+                      rel="${f#$dir/}"; mkdir -p "$stage/$(dirname "$rel")"
+                      sqlite3 "$f" ".backup '$stage/$rel'" 2>/dev/null || cp -a "$f" "$stage/$rel"
+                    done
+                    tarok -cf "/tmp/$app.tar" -C "$dir" \
+                      --exclude='*.db' --exclude='*.db-wal' --exclude='*.db-shm' --exclude='*.db-journal' \
+                      --exclude='*.sqlite' --exclude='*.sqlite-wal' --exclude='*.sqlite-shm' --exclude='*.sqlite3' \
+                      --exclude='./logs' --exclude='./Logs' . || fail "tar failed for $app"
+                    tarok -rf "/tmp/$app.tar" -C "$stage" . || fail "tar failed for $app"
+                    gzip -c "/tmp/$app.tar" > "$OUT/$NS-$app.tar.gz.part" || fail "writing $app backup to NAS failed"
+                    mv "$OUT/$NS-$app.tar.gz.part" "$OUT/$NS-$app.tar.gz" || fail "rename failed for $app"
+                    rm -rf "/tmp/$app.tar" "$stage"
+                    echo "backed up $NS/$app: $(ls -l "$OUT/$NS-$app.tar.gz" | awk '{printf "%.1f MB", $5/1048576}')"
+                  done
+                  # keep 4 days (main pool space; Google Drive keeps the offsite copy)
+                  find /backup/k8s -name "${NS}-*.tar.gz" -mtime +3 -delete
+                  find /backup/k8s -mindepth 1 -maxdepth 1 -type d -empty -delete
+                  echo "done: $OUT"
+              resources:
+                requests:
+                  cpu: 50m
+                limits:
+                  memory: 512Mi
+              volumeMounts:
+                - { name: nas, mountPath: /backup, subPath: backups }
+                - { name: tmp, mountPath: /tmp }
+                - { name: home-assistant, mountPath: /data/home-assistant } # writable so sqlite3 .backup can read the WAL
+                - { name: unifi, mountPath: /data/unifi, readOnly: true } # holds the controller's own autobackups (data/backup/autobackup/*.unf)
+          volumes:
+            - { name: nas, nfs: { server: 10.0.10.89, path: /mnt/main/Media } }
+            - { name: tmp, emptyDir: {} }
+            - { name: home-assistant, persistentVolumeClaim: { claimName: home-assistant } }
+            - { name: unifi, persistentVolumeClaim: { claimName: unifi } }

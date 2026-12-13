@@ -1,0 +1,42 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: influxdb
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: influxdb
+  interval: 1h
+  values:
+    controllers:
+      influxdb:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/library/influxdb
+              tag: 2.7@sha256:b8d940ca9376f85118260f5b6bd236b8a00b1749c3350c5578d4cde8e27f31f2
+            resources:
+              requests:
+                cpu: 50m
+                memory: 320Mi # actual use ~244Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 2Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.218
+          lbipam.cilium.io/sharing-key: observability
+        loadBalancerSourceRanges:
+          - 10.0.10.204/32
+        ports:
+          http:
+            port: 8086
+    persistence:
+      data:
+        existingClaim: influxdb
+        globalMounts:
+          - path: /var/lib/influxdb2

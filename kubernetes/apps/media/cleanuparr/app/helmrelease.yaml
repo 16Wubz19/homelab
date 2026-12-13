@@ -1,0 +1,63 @@
+---
+# Cleanuparr: removes stalled / slow / fake (malware) downloads from qBittorrent + the arr queues and
+# makes Sonarr/Radarr search for another release. Web UI: http://10.0.10.215:11011
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cleanuparr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: cleanuparr
+  interval: 1h
+  values:
+    controllers:
+      cleanuparr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/cleanuparr/cleanuparr
+              tag: 2.10.8
+            env:
+              TZ: America/New_York
+              PORT: 11011
+              PUID: "1000"
+              PGID: "1000"
+            resources:
+              requests:
+                cpu: 20m
+                memory: 384Mi # actual use ~292Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 512Mi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 11011
+    persistence:
+      config:
+        existingClaim: cleanuparr
+        globalMounts:
+          - path: /config
+      downloads:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /downloads
+            subPath: downloads
+      downloads2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /downloads2
+            subPath: downloads

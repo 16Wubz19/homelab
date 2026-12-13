@@ -1,0 +1,16 @@
+---
+- greeting:
+    text_size: xl
+    text: example.com
+- datetime:
+    text_size: md
+    format:
+      dateStyle: long
+      timeStyle: short
+- resources:
+    cpu: true
+    memory: true
+    disk: /
+- search:
+    provider: google
+    target: _blank

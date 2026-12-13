@@ -1,0 +1,688 @@
+{
+  "uid": "esxi-vms",
+  "title": "ESXi & VMs",
+  "tags": ["homelab", "esxi"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Host CPU",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"vsphere_host_cpu\" and r._field == \"usage_average\") |> last() |> group() |> mean()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Host memory",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"vsphere_host_mem\" and r._field == \"usage_average\") |> last()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Host swap used",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"vsphere_host_mem\" and r._field == \"swapused_average\") |> last() |> map(fn: (r) => ({r with _value: float(v: r._value) * 1024.0}))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "VMs reporting",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: -15m) |> filter(fn: (r) => r._measurement == \"vsphere_vm_cpu\" and r._field == \"usage_average\" and r.cpu == \"instance-total\") |> last() |> group() |> count()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "center"
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Host CPU (all cores averaged) and memory",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"vsphere_host_cpu\" and r._field == \"usage_average\") |> group() |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false) |> set(key: \"_field\", value: \"CPU\")"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"vsphere_host_mem\" and r._field == \"usage_average\") |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false) |> set(key: \"_field\", value: \"Memory\")"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "max": 100,
+          "displayName": "${__field.labels._field}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Virtual machines now",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: -15m)\n  |> filter(fn: (r) => (r._measurement == \"vsphere_vm_cpu\" and r.cpu == \"instance-total\" and (r._field == \"usage_average\" or r._field == \"ready_summation\" or r._field == \"memorySizeMB\")) or (r._measurement == \"vsphere_vm_mem\" and r._field == \"usage_average\"))\n  |> last() |> toFloat() |> map(fn: (r) => ({r with _field: r._measurement + \"_\" + r._field}))\n  |> keep(columns: [\"vmname\", \"_field\", \"_value\"]) |> group() |> pivot(rowKey: [\"vmname\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "renameByName": {
+              "vmname": "VM",
+              "vsphere_vm_cpu_usage_average": "CPU %",
+              "vsphere_vm_mem_usage_average": "Memory %",
+              "vsphere_vm_cpu_memorySizeMB": "RAM assigned",
+              "vsphere_vm_cpu_ready_summation": "CPU ready (ms/20s)"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "CPU %",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU %"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "max",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memory %"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "max",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "RAM assigned"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decmbytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU ready (ms/20s)"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1000
+                    },
+                    {
+                      "color": "red",
+                      "value": 2000
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      },
+      "description": "CPU ready = time a VM waited for a physical core. Above ~5% (1000 ms per 20 s per vCPU) the host is overcommitted."
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "VM CPU",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"vsphere_vm_cpu\" and r._field == \"usage_average\" and r.cpu == \"instance-total\" and contains(value: r.vmname, set: ${vm:json})) |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false) |> keep(columns: [\"_time\", \"_value\", \"vmname\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "displayName": "${__field.labels.vmname}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "VM memory",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 13,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"vsphere_vm_mem\" and r._field == \"usage_average\" and contains(value: r.vmname, set: ${vm:json})) |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false) |> keep(columns: [\"_time\", \"_value\", \"vmname\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "displayName": "${__field.labels.vmname}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "VM network (receive + transmit)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"vsphere_vm_net\" and (r._field == \"bytesRx_average\" or r._field == \"bytesTx_average\") and contains(value: r.vmname, set: ${vm:json})) |> group(columns: [\"vmname\", \"_field\"]) |> aggregateWindow(every: v.windowPeriod, fn: sum, createEmpty: false) |> map(fn: (r) => ({r with _value: float(v: r._value) * 8192.0})) |> keep(columns: [\"_time\", \"_value\", \"vmname\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "displayName": "${__field.labels.vmname} ${__field.labels._field}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "vSphere reports KB/s; shown here in bits/s."
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "VM disk (read + write)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "dfsufiaz8sf7kc"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "dfsufiaz8sf7kc"
+          },
+          "query": "from(bucket: \"Wubz\") |> range(start: v.timeRangeStart, stop: v.timeRangeStop) |> filter(fn: (r) => r._measurement == \"vsphere_vm_disk\" and (r._field == \"read_average\" or r._field == \"write_average\") and contains(value: r.vmname, set: ${vm:json})) |> group(columns: [\"vmname\", \"_field\"]) |> aggregateWindow(every: v.windowPeriod, fn: sum, createEmpty: false) |> map(fn: (r) => ({r with _value: float(v: r._value) * 1024.0})) |> keep(columns: [\"_time\", \"_value\", \"vmname\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "displayName": "${__field.labels.vmname} ${__field.labels._field}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "vm",
+        "label": "VM",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "dfsufiaz8sf7kc"
+        },
+        "multi": true,
+        "includeAll": true,
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"Wubz\", tag: \"vmname\", predicate: (r) => r._measurement == \"vsphere_vm_cpu\", start: -1d)"
+      }
+    ]
+  },
+  "graphTooltip": 1
+}

@@ -1,0 +1,66 @@
+---
+# Suwayomi: manga downloader (Tachiyomi/Mihon extensions). Chapters are saved as CBZ (with
+# ComicInfo.xml) into /mnt/main/Media/manga, which Kavita and Jellyfin (Bookshelf) read.
+# Library updates every 12 h; new chapters of library manga download automatically.
+# UI: http://10.0.10.215:4567 (LAN only, no login).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: suwayomi
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: suwayomi
+  interval: 1h
+  values:
+    controllers:
+      suwayomi:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/suwayomi/suwayomi-server
+              tag: v2.4.2366
+            env:
+              TZ: America/New_York
+              DOWNLOAD_AS_CBZ: "true"
+              UPDATE_INTERVAL: "12"
+              MAX_SOURCES_IN_PARALLEL: "4"
+              EXTENSION_STORES: '["https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.min.json"]'
+              FLARESOLVERR_ENABLED: "true"
+              FLARESOLVERR_URL: http://flaresolverr.media.svc.cluster.local:8191
+              WEB_UI_ENABLED: "true"
+            resources:
+              requests:
+                cpu: 50m
+                memory: 512Mi
+              limits:
+                memory: 3Gi
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1000
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 4567
+    persistence:
+      # downloads must be listed first so it is mounted on top of the data dir
+      downloads:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /home/suwayomi/.local/share/Tachidesk/downloads
+            subPath: manga
+      config:
+        existingClaim: suwayomi
+        globalMounts:
+          - path: /home/suwayomi/.local/share/Tachidesk

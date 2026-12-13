@@ -1,0 +1,11 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: lidarr-media-links
+data:
+  10-media-links: |
+    #!/bin/bash
+    # same single-mount + symlink layout as sonarr/radarr, so imports hardlink instead of copying
+    [ -L /music ] || rmdir /music 2>/dev/null; ln -sfn /data/main/music /music
+    [ -L /downloads ] || rmdir /downloads 2>/dev/null; ln -sfn /data/main/downloads /downloads

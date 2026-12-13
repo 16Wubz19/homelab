@@ -1,0 +1,53 @@
+---
+# Nightly pg_dump of Jellystat (its data lives in database "jfstat", not "jellystat") to the NAS: /mnt/main/Media/backups/k8s/<date>/media-jellystat.sql.gz (4 days).
+# The backups folder also goes offsite (encrypted Google Drive sync, 06:00 PT).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: jellystat-db-backup
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled # shell ${VARS} below are not Flux variables
+spec:
+  schedule: "25 4 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: docker.io/library/postgres:16.16-alpine
+              env:
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: jellystat, key: POSTGRES_PASSWORD }
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -u
+                  DAY=$(date +%Y-%m-%d); OUT="/backup/k8s/${DAY}"; F="$OUT/media-jellystat.sql.gz"
+                  fail() { wget -q -T 10 -O /dev/null --post-data "Jellystat DB backup FAILED: $1" http://ntfy.default.svc.cluster.local/saltbox-watchdog || true; exit 1; }
+                  mkdir -p "$OUT" || fail "cannot create $OUT on the NAS"
+                  set -o pipefail
+                  pg_dump -h jellystat-postgres -U jellystat jfstat | gzip > "$F.part" || fail "pg_dump failed"
+                  [ "$(stat -c %s "$F.part")" -gt 1000 ] || fail "dump is suspiciously small"
+                  mv "$F.part" "$F" || fail "rename failed"
+                  echo "backed up: $(ls -l "$F" | awk '{printf "%.1f MB", $5/1048576}')"
+                  find /backup/k8s -name 'media-jellystat.sql.gz' -mtime +3 -delete
+                  find /backup/k8s -mindepth 1 -maxdepth 1 -type d -empty -delete
+              resources:
+                requests:
+                  cpu: 50m
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - { name: nas, mountPath: /backup, subPath: backups }
+          volumes:
+            - name: nas
+              nfs: { server: 10.0.10.89, path: /mnt/main/Media }

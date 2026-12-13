@@ -1,0 +1,16 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sonarr-media-links
+data:
+  10-media-links: |
+    #!/bin/bash
+    # LinuxServer custom init (runs as root before sonarr starts): recreate the media paths as
+    # symlinks into the single NFS mounts so imports can hardlink instead of copying.
+    [ -L /tv ] || rmdir /tv 2>/dev/null; ln -sfn /data/main/tv /tv
+    [ -L /anime ] || rmdir /anime 2>/dev/null; ln -sfn /data/main/anime /anime
+    [ -L /downloads ] || rmdir /downloads 2>/dev/null; ln -sfn /data/main/downloads /downloads
+    [ -L /tv2 ] || rmdir /tv2 2>/dev/null; ln -sfn /data/hdd/tv /tv2
+    [ -L /downloads2 ] || rmdir /downloads2 2>/dev/null; ln -sfn /data/hdd/downloads /downloads2
+    [ -L /anime2 ] || rmdir /anime2 2>/dev/null; ln -sfn /data/hdd/anime /anime2

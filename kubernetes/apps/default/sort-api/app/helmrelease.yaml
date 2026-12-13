@@ -1,0 +1,60 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: sort-api
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: sort-api
+  interval: 1h
+  values:
+    controllers:
+      sort-api:
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: docker.io/library/python
+              tag: 3.12-slim
+            command: ["python3", "/scripts/sort_api.py"]
+            env:
+              PYTHONUNBUFFERED: "1"
+              QBIT_URL: http://qbittorrent.media.svc.cluster.local:8080
+              SONARR_URL: http://sonarr.media.svc.cluster.local:8989
+              RADARR_URL: http://radarr.media.svc.cluster.local:7878
+            envFrom:
+              - secretRef:
+                  name: sort-api
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 768Mi
+    service:
+      app:
+        ports:
+          http:
+            port: 8399
+    persistence:
+      scripts:
+        type: configMap
+        name: sort-api-scripts
+        globalMounts:
+          - path: /scripts
+            readOnly: true
+      nas:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /mnt/nas
+      nas2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /mnt/nas2

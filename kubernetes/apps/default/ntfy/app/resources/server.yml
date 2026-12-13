@@ -1,0 +1,15 @@
+base-url: https://ntfy.example.com
+listen-http: :80
+cache-file: /var/cache/ntfy/cache.db
+cache-duration: 12h
+behind-proxy: true
+
+# ntfy's own login (Authentik is no longer in front of the public site, 2026-11-28).
+# Nobody can read anything without logging in, except the "wubz-new" topic (weekly "New this week" for friends).
+# Access rules live in the user database on the PVC (set with `ntfy access` in the pod):
+#   everyone  *         write-only   -> LAN scripts/apps keep sending without a login
+#   everyone  wubz-new  read-write
+#   user wubz (admin)   everything   -> the owner's phone app
+# Public nginx (saltbox) only lets GET/HEAD through for topics, so nobody outside can send.
+auth-file: /var/cache/ntfy/user.db
+auth-default-access: deny-all

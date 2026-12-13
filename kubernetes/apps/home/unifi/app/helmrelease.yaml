@@ -1,0 +1,89 @@
+---
+# UniFi Network controller for the user's UniFi AP + switch (2026-12-03). UI: https://10.0.10.222:8443
+# Devices adopt via inform http://10.0.10.222:8080/inform (DNS "unifi" also points here).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: unifi
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: unifi
+  interval: 1h
+  values:
+    controllers:
+      unifi:
+        strategy: Recreate
+        containers:
+          mongo:
+            image:
+              repository: docker.io/library/mongo
+              tag: 8.0.38
+            env:
+              MONGO_INITDB_ROOT_USERNAME: root
+              MONGO_USER: unifi
+              MONGO_DBNAME: unifi
+              MONGO_AUTHSOURCE: admin
+            envFrom:
+              - secretRef:
+                  name: unifi
+            resources:
+              requests: { cpu: 20m, memory: 256Mi }
+              limits: { memory: 1Gi }
+          app:
+            image:
+              repository: lscr.io/linuxserver/unifi-network-application
+              tag: 10.6.109
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+              MONGO_USER: unifi
+              MONGO_HOST: localhost
+              MONGO_PORT: "27017"
+              MONGO_DBNAME: unifi
+              MONGO_AUTHSOURCE: admin
+              MEM_LIMIT: "1024"
+            envFrom:
+              - secretRef:
+                  name: unifi
+            resources:
+              requests: { cpu: 50m, memory: 512Mi }
+              limits: { memory: 1536Mi }
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.222
+        externalTrafficPolicy: Local
+        ports:
+          https: { port: 8443, protocol: TCP }
+          inform: { port: 8080, protocol: TCP }
+          portal-http: { port: 8880, protocol: TCP }
+          portal-https: { port: 8843, protocol: TCP }
+          speedtest: { port: 6789, protocol: TCP }
+          stun: { port: 3478, protocol: UDP }
+          discovery: { port: 10001, protocol: UDP }
+          ssdp: { port: 1900, protocol: UDP }
+    persistence:
+      config:
+        existingClaim: unifi
+        advancedMounts:
+          unifi:
+            app:
+              - path: /config
+      mongo:
+        existingClaim: unifi-mongo
+        advancedMounts:
+          unifi:
+            mongo:
+              - path: /data/db
+      mongo-init:
+        type: configMap
+        name: unifi-mongo-init
+        defaultMode: 0755
+        advancedMounts:
+          unifi:
+            mongo:
+              - path: /docker-entrypoint-initdb.d/init-mongo.sh
+                subPath: init-mongo.sh

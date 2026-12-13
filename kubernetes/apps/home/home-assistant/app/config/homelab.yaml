@@ -1,0 +1,753 @@
+# Homelab dashboard data + alerts. Managed in home-ops (kubernetes/apps/home/home-assistant/app/config/),
+# mounted read-only at /config/packages/homelab.yaml. Keys come from env (secret home-assistant).
+rest:
+  - resource: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    params:
+      query: homelab_pool_available_bytes
+    scan_interval: 120
+    sensor:
+      - name: NAS main free
+        unique_id: homelab_nas_main_free
+        unit_of_measurement: GB
+        state_class: measurement
+        icon: mdi:harddisk
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.pool', 'eq', 'main') | list %}
+          {{ (r[0].value[1] | float / 1e9) | round(0) if r else none }}
+      - name: NAS media2 free
+        unique_id: homelab_nas_media2_free
+        unit_of_measurement: GB
+        state_class: measurement
+        icon: mdi:harddisk
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.pool', 'eq', 'hdd') | list %}
+          {{ (r[0].value[1] | float / 1e9) | round(0) if r else none }}
+  - resource: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    params:
+      # real problems only: Watchdog/InfoInhibitor always fire, and Alertmanager is off on purpose (Grafana -> ntfy)
+      query: count(ALERTS{alertstate="firing",alertname!~"Watchdog|InfoInhibitor|PrometheusNotConnectedToAlertmanagers"}) or vector(0)
+    scan_interval: 120
+    sensor:
+      - name: Homelab alerts firing
+        unique_id: homelab_alerts_firing
+        icon: mdi:alert
+        value_template: "{{ value_json.data.result[0].value[1] | int(0) }}"
+  - resource: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    params:
+      query: min(homelab_pool_healthy)
+    scan_interval: 300
+    binary_sensor:
+      - name: NAS pools healthy
+        unique_id: homelab_pools_healthy
+        device_class: problem
+        value_template: "{{ (value_json.data.result[0].value[1] | int(1)) == 0 }}"
+  # NAS hardware (bare-metal TrueNAS since 2026-12-11): truenas_metrics.py -> saltbox :9105/truenas -> Prometheus
+  - resource: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    params:
+      query: '{job="truenas-host",__name__=~"truenas_cpu_busy_percent|truenas_load5|truenas_memory_available_bytes|truenas_arc_size_bytes|truenas_cpu_package_celsius|truenas_uptime_seconds"}'
+    scan_interval: 60
+    sensor:
+      - name: NAS CPU busy
+        unique_id: homelab_nas_cpu_busy
+        unit_of_measurement: "%"
+        state_class: measurement
+        icon: mdi:cpu-64-bit
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.__name__', 'eq', 'truenas_cpu_busy_percent') | list %}
+          {{ r[0].value[1] | float | round(1) if r else none }}
+      - name: NAS load
+        unique_id: homelab_nas_load
+        state_class: measurement
+        icon: mdi:gauge
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.__name__', 'eq', 'truenas_load5') | list %}
+          {{ r[0].value[1] | float | round(1) if r else none }}
+      - name: NAS CPU temperature
+        unique_id: homelab_nas_cpu_temp
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.__name__', 'eq', 'truenas_cpu_package_celsius') | list %}
+          {{ r | map(attribute='value') | map('last') | map('float') | max if r else none }}
+      - name: NAS memory free
+        unique_id: homelab_nas_mem_free
+        unit_of_measurement: GB
+        state_class: measurement
+        icon: mdi:memory
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.__name__', 'eq', 'truenas_memory_available_bytes') | list %}
+          {{ (r[0].value[1] | float / 1e9) | round(1) if r else none }}
+      - name: NAS ZFS cache
+        unique_id: homelab_nas_arc
+        unit_of_measurement: GB
+        state_class: measurement
+        icon: mdi:memory
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.__name__', 'eq', 'truenas_arc_size_bytes') | list %}
+          {{ (r[0].value[1] | float / 1e9) | round(0) if r else none }}
+      - name: NAS uptime
+        unique_id: homelab_nas_uptime
+        unit_of_measurement: h
+        icon: mdi:timer-outline
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.__name__', 'eq', 'truenas_uptime_seconds') | list %}
+          {{ (r[0].value[1] | float / 3600) | round(1) if r else none }}
+  - resource: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    params:
+      query: 'label_replace(rate(truenas_nic_rx_bytes_total{nic="eno4"}[5m]) * 8 / 1e6, "dir", "in", "", "") or label_replace(rate(truenas_nic_tx_bytes_total{nic="eno4"}[5m]) * 8 / 1e6, "dir", "out", "", "")'
+    scan_interval: 60
+    sensor:
+      - name: NAS network in
+        unique_id: homelab_nas_net_in
+        unit_of_measurement: Mbit/s
+        state_class: measurement
+        icon: mdi:download-network
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.dir', 'eq', 'in') | list %}
+          {{ r[0].value[1] | float | round(0) if r else none }}
+      - name: NAS network out
+        unique_id: homelab_nas_net_out
+        unit_of_measurement: Mbit/s
+        state_class: measurement
+        icon: mdi:upload-network
+        value_template: >-
+          {% set r = value_json.data.result | selectattr('metric.dir', 'eq', 'out') | list %}
+          {{ r[0].value[1] | float | round(0) if r else none }}
+  - resource: http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/query
+    params:
+      query: '(count(truenas_ipmi_ok{type!="Physical Security"} == 0) or vector(0)) + (1 - (max(truenas_host_up) or vector(0)))'
+    scan_interval: 120
+    binary_sensor:
+      - name: NAS hardware problem
+        unique_id: homelab_nas_hw_problem
+        device_class: problem
+        value_template: "{{ (value_json.data.result[0].value[1] | float(0)) > 0 }}"
+  - resource: http://sabnzbd.media.svc.cluster.local:8080/api
+    params:
+      mode: queue
+      output: json
+      limit: 8
+      apikey: !env_var HA_SAB_KEY
+    scan_interval: 30
+    sensor:
+      - name: Usenet download speed
+        unique_id: homelab_sab_speed
+        unit_of_measurement: MB/s
+        state_class: measurement
+        icon: mdi:download
+        value_template: "{{ (value_json.queue.kbpersec | float(0) / 1024) | round(1) }}"
+      - name: Usenet queue
+        unique_id: homelab_sab_queue
+        unit_of_measurement: GB
+        icon: mdi:tray-full
+        value_template: "{{ (value_json.queue.mbleft | float(0) / 1024) | round(1) }}"
+      - name: Usenet jobs
+        unique_id: homelab_sab_jobs
+        icon: mdi:format-list-numbered
+        value_template: "{{ value_json.queue.noofslots_total | int(0) }}"
+      - name: Usenet status
+        unique_id: homelab_sab_status
+        icon: mdi:information
+        value_template: "{{ value_json.queue.status }}"
+      - name: Usenet downloading now
+        unique_id: homelab_sab_now
+        icon: mdi:download-box
+        # state = current job name; attribute slots = first 8 queue items (filename, percentage, sizeleft, timeleft, status)
+        value_template: "{{ (value_json.queue.slots[0].filename if value_json.queue.slots else 'nothing')[:250] }}"
+        json_attributes_path: "$.queue"
+        json_attributes:
+          - slots
+          - timeleft
+          - eta
+  - resource: http://10.0.10.215:8080/api/v2/transfer/info
+    scan_interval: 30
+    sensor:
+      - name: Torrent download speed
+        unique_id: homelab_qbit_speed
+        unit_of_measurement: MB/s
+        state_class: measurement
+        icon: mdi:download-network
+        value_template: "{{ (value_json.dl_info_speed | float(0) / 1048576) | round(1) }}"
+  - resource: http://10.0.10.89:30013/Items/Counts
+    headers:
+      Authorization: !env_var HA_JELLYFIN_AUTH
+    scan_interval: 600
+    sensor:
+      - name: Jellyfin movies
+        unique_id: homelab_jellyfin_movies
+        icon: mdi:movie
+        state_class: measurement
+        value_template: "{{ value_json.MovieCount }}"
+      - name: Jellyfin shows
+        unique_id: homelab_jellyfin_shows
+        icon: mdi:television-classic
+        state_class: measurement
+        value_template: "{{ value_json.SeriesCount }}"
+      - name: Jellyfin episodes
+        unique_id: homelab_jellyfin_episodes
+        icon: mdi:filmstrip-box-multiple
+        state_class: measurement
+        value_template: "{{ value_json.EpisodeCount }}"
+  - resource: http://10.0.10.89:30013/Sessions
+    params:
+      activeWithinSeconds: 300
+    headers:
+      Authorization: !env_var HA_JELLYFIN_AUTH
+    scan_interval: 60
+    sensor:
+      - name: Jellyfin watching
+        unique_id: homelab_jellyfin_watching
+        icon: mdi:play-circle
+        value_template: "{{ value_json | selectattr('NowPlayingItem', 'defined') | list | count }}"
+      - name: Jellyfin now playing
+        unique_id: homelab_jellyfin_now_playing
+        icon: mdi:television-play
+        value_template: >-
+          {% set s = value_json | selectattr('NowPlayingItem', 'defined') | list %}
+          {% if s %}{% for x in s %}{{ x.UserName }}: {{ x.NowPlayingItem.SeriesName ~ ' - ' if x.NowPlayingItem.SeriesName is defined else '' }}{{ x.NowPlayingItem.Name }}{{ '; ' if not loop.last }}{% endfor %}{% else %}nobody{% endif %}
+
+# Desktop power button (2026-12-03). HA runs with hostNetwork, so the magic packet reaches the LAN broadcast.
+wake_on_lan:
+
+switch:
+  - platform: wake_on_lan
+    name: Desktop
+    mac: a0:36:9f:e5:2a:70
+    host: 10.0.10.107
+    broadcast_address: 10.0.10.255
+
+# Apple Home (2026-12-03): HomeKit Bridge exposes these to the Home app / Siri on the HomePod mini.
+# Pairing code shows up in HA's notifications (bell icon) -> Home app -> Add Accessory -> scan it.
+homekit:
+  - name: HA Bridge
+    port: 21063
+    filter:
+      include_entities:
+        - switch.desktop
+        - media_player.bedroom_coles_surround_sound
+        - script.goodnight
+        - script.movie_time
+        - script.xbox_mode
+        - script.playstation_mode
+        - binary_sensor.3d_printer_printing
+        - light.x2d_20p6aj642801864_chamber_light
+    entity_config:
+      switch.desktop:
+        name: Desktop
+      media_player.bedroom_coles_surround_sound:
+        name: Receiver
+      script.goodnight:
+        name: Goodnight
+      script.movie_time:
+        name: Movie Time
+      script.xbox_mode:
+        name: Xbox Mode
+      script.playstation_mode:
+        name: PlayStation Mode
+      binary_sensor.3d_printer_printing:
+        name: 3D Printer
+      light.x2d_20p6aj642801864_chamber_light:
+        name: Printer Light
+  - name: Bedroom TV
+    mode: accessory
+    port: 21064
+    filter:
+      include_entities:
+        - media_player.bedroom_bedroom_tv
+    entity_config:
+      media_player.bedroom_bedroom_tv:
+        name: Bedroom TV
+
+# Bedroom scenes (2026-12-03). Exposed to Apple Home via the HomeKit Bridge (show up as switches);
+# Apple Home scenes "Goodnight"/"Movie Time" can add the Meross outlet + future lights around them.
+# Internet check (2026-12-04): ping two public resolvers every 30 s.
+command_line:
+  # Jellyfin streams for the Pi wall screen (2026-12-04): state = number playing, attribute streams = list
+  - sensor:
+      name: Jellyfin streams
+      unique_id: homelab_jellyfin_streams
+      icon: mdi:play-network
+      scan_interval: 30
+      command_timeout: 30
+      value_template: "{{ value_json.count }}"
+      json_attributes:
+        - streams
+      command: |
+        python3 -c 'import os,json,urllib.request as u
+        h={"Authorization":os.environ["HA_JELLYFIN_AUTH"]}
+        s=json.load(u.urlopen(u.Request("http://10.0.10.89:30013/Sessions?activeWithinSeconds=300",headers=h),timeout=20))
+        out=[]
+        for x in s:
+          n=x.get("NowPlayingItem")
+          if not n: continue
+          p=x.get("PlayState") or {}
+          ep=("%s S%02dE%02d - " % (n["SeriesName"], n.get("ParentIndexNumber") or 0, n.get("IndexNumber") or 0)) if n.get("SeriesName") else ""
+          rt=n.get("RunTimeTicks") or 0
+          out.append({"user":x.get("UserName") or "?","title":(ep+n.get("Name",""))[:80],"device":x.get("DeviceName") or x.get("Client") or "","pct":int(100*(p.get("PositionTicks") or 0)/rt) if rt else 0,"paused":bool(p.get("IsPaused")),"method":"Transcode" if p.get("PlayMethod")=="Transcode" else "Direct"})
+        print(json.dumps({"count":len(out),"streams":out}))'
+  - binary_sensor:
+      name: Internet
+      unique_id: home_internet_up
+      device_class: connectivity
+      command: "ping -c1 -W3 1.1.1.1 >/dev/null 2>&1 || ping -c1 -W3 8.8.8.8 >/dev/null 2>&1 && echo on || echo off"
+      payload_on: "on"
+      payload_off: "off"
+      scan_interval: 30
+
+input_boolean:
+  printer_auto_pause:
+    name: Printer auto-pause on errors
+    icon: mdi:shield-alert
+    initial: true # back ON after every Home Assistant restart (safety default)
+
+script:
+  announce:
+    alias: Announce on HomePod
+    icon: mdi:bullhorn
+    mode: queued
+    fields:
+      message:
+        description: What to say
+      always:
+        description: Ignore the home/quiet-hours check
+      voice:
+        description: Piper voice (default en_US-ryan-high, user pick 2026-12-04)
+    sequence:
+      - condition: template
+        value_template: >-
+          {{ always | default(false) or (is_state('person.wubz', 'home') and 9 <= now().hour < 23) }}
+      # announcements play at a fixed volume (50%, user 2026-12-04: 30% too quiet), then the HomePod goes back to what it was
+      - variables:
+          before: "{{ state_attr('media_player.bedroom_homepod', 'volume_level') }}"
+      - action: media_player.volume_set
+        target:
+          entity_id: media_player.bedroom_homepod
+        data:
+          volume_level: 0.5
+        continue_on_error: true
+      - action: tts.speak
+        target:
+          entity_id: tts.piper
+        data:
+          media_player_entity_id: media_player.bedroom_homepod
+          message: "{{ message }}"
+          options:
+            voice: "{{ voice | default('en_US-ryan-high') }}"
+      - delay:
+          seconds: "{{ (message | length / 12) | int + 3 }}"
+      - if:
+          - condition: template
+            value_template: "{{ before is number }}"
+        then:
+          - action: media_player.volume_set
+            target:
+              entity_id: media_player.bedroom_homepod
+            data:
+              volume_level: "{{ before }}"
+            continue_on_error: true
+  announce_test:
+    alias: Test HomePod announcement
+    icon: mdi:bullhorn-outline
+    fields:
+      voice:
+        description: Piper voice
+    sequence:
+      - action: script.announce
+        data:
+          message: "Hi Cole. This is how Home Assistant announcements will sound."
+          always: true
+          voice: "{{ voice | default('en_US-ryan-high') }}"
+  goodnight:
+    alias: Goodnight
+    icon: mdi:weather-night
+    sequence:
+      - action: media_player.turn_off
+        target:
+          entity_id:
+            - media_player.coles_room_apple_tv_coles_room_apple_tv
+            - media_player.bedroom_coles_surround_sound
+            - media_player.bedroom_bedroom_tv
+        continue_on_error: true
+  movie_time:
+    alias: Movie Time
+    icon: mdi:movie-open
+    sequence:
+      - action: media_player.turn_on
+        target:
+          entity_id:
+            - media_player.coles_room_apple_tv_coles_room_apple_tv
+            - media_player.bedroom_coles_surround_sound
+            - media_player.bedroom_bedroom_tv
+        continue_on_error: true
+      - delay: "00:00:03"
+      - action: media_player.select_source
+        target:
+          entity_id: media_player.bedroom_coles_surround_sound
+        data:
+          source: apple tv
+  xbox_mode:
+    alias: Xbox Mode
+    icon: mdi:microsoft-xbox
+    sequence:
+      - action: media_player.turn_on
+        target:
+          entity_id:
+            - media_player.bedroom_coles_surround_sound
+            - media_player.bedroom_bedroom_tv
+        continue_on_error: true
+      - delay: "00:00:03"
+      - action: media_player.select_source
+        target:
+          entity_id: media_player.bedroom_coles_surround_sound
+        data:
+          source: Xbox
+  playstation_mode:
+    alias: PlayStation Mode
+    icon: mdi:sony-playstation
+    sequence:
+      - action: media_player.turn_on
+        target:
+          entity_id:
+            - media_player.bedroom_coles_surround_sound
+            - media_player.bedroom_bedroom_tv
+        continue_on_error: true
+      - delay: "00:00:03"
+      - action: media_player.select_source
+        target:
+          entity_id: media_player.bedroom_coles_surround_sound
+        data:
+          source: Playstation
+
+# Bambu X2D (ha-bambulab custom component in /config/custom_components/bambu_lab, LAN mode, 2026-12-03).
+# "3D printer printing" goes to Apple Home as an occupancy sensor -> Apple Home automation drives the shelf light outlet.
+template:
+  - binary_sensor:
+      - name: 3D printer printing
+        unique_id: home_3d_printer_printing
+        device_class: occupancy
+        icon: mdi:printer-3d-nozzle
+        state: "{{ states('sensor.x2d_20p6aj642801864_print_status') in ['running', 'prepare', 'pause', 'slicing'] }}"
+
+rest_command:
+  homelab_ntfy:
+    url: http://ntfy.default.svc.cluster.local/wubz
+    method: POST
+    headers:
+      Title: "{{ title }}"
+      Tags: "{{ tags | default('warning') }}"
+    payload: "{{ message }}"
+
+automation:
+  - id: homelab_main_pool_low
+    alias: "Homelab: main pool getting full"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.nas_main_free
+        below: 150
+        for: "00:15:00"
+    actions:
+      - action: rest_command.homelab_ntfy
+        data:
+          title: "NAS main pool: {{ states('sensor.nas_main_free') }} GB left"
+          message: "Below 150 GB. Downloads pause on their own at 100 GB. Time to empty _TO_DELETE or add space."
+  - id: homelab_media2_pool_low
+    alias: "Homelab: media2 pool getting full"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.nas_media2_free
+        below: 150
+        for: "00:15:00"
+    actions:
+      - action: rest_command.homelab_ntfy
+        data:
+          title: "NAS media2 pool: {{ states('sensor.nas_media2_free') }} GB left"
+          message: "Below 150 GB. Downloads pause on their own at 100 GB."
+  - id: homelab_pool_unhealthy
+    alias: "Homelab: NAS pool unhealthy"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.nas_pools_healthy
+        to: "on"
+    actions:
+      - action: rest_command.homelab_ntfy
+        data:
+          title: "NAS pool problem"
+          tags: rotating_light
+          message: "TrueNAS reports a pool that is not healthy. Check the TrueNAS dashboard."
+  - id: home_receiver_night_off
+    alias: "Receiver: turn off at 2 AM if left on"
+    triggers:
+      - trigger: time
+        at: "02:00:00"
+    conditions:
+      - condition: template
+        value_template: "{{ states('media_player.bedroom_coles_surround_sound') not in ['off', 'unavailable', 'unknown'] }}"
+    actions:
+      - action: media_player.turn_off
+        target:
+          entity_id: media_player.bedroom_coles_surround_sound
+  # Apple TV <-> Marantz (2026-12-03). Receiver input for the Apple TV is named "apple tv".
+  - id: home_appletv_wakes_receiver
+    alias: "Apple TV on: receiver on + Apple TV input"
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: media_player.coles_room_apple_tv_coles_room_apple_tv
+        from: ["off", "standby"]
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.state not in ['off', 'standby', 'unavailable', 'unknown'] }}"
+    actions:
+      - action: media_player.turn_on
+        target:
+          entity_id: media_player.bedroom_coles_surround_sound
+      - delay: "00:00:03"
+      - action: media_player.select_source
+        target:
+          entity_id: media_player.bedroom_coles_surround_sound
+        data:
+          source: apple tv
+  - id: home_appletv_sleeps_receiver_off
+    alias: "Apple TV asleep 5 min: receiver off (only if on the Apple TV input)"
+    triggers:
+      - trigger: state
+        entity_id: media_player.coles_room_apple_tv_coles_room_apple_tv
+        to: ["off", "standby"]
+        for: "00:05:00"
+    conditions:
+      - condition: state
+        entity_id: media_player.bedroom_coles_surround_sound
+        attribute: source
+        state: apple tv
+      - condition: template
+        value_template: "{{ states('media_player.bedroom_coles_surround_sound') not in ['off', 'unavailable'] }}"
+    actions:
+      - action: media_player.turn_off
+        target:
+          entity_id: media_player.bedroom_coles_surround_sound
+  - id: home_printer_finished
+    alias: "3D printer: print finished"
+    triggers:
+      - trigger: state
+        entity_id: sensor.x2d_20p6aj642801864_print_status
+        to: finish
+    actions:
+      - action: notify.coles_phone
+        data:
+          title: "Print finished"
+          message: "{{ states('sensor.x2d_20p6aj642801864_task_name') }} is done ({{ states('sensor.x2d_20p6aj642801864_print_weight') }} g)."
+          data:
+            entity_id: camera.x2d_20p6aj642801864_camera
+  - id: home_printer_failed
+    alias: "3D printer: print failed or error"
+    triggers:
+      - trigger: state
+        entity_id: sensor.x2d_20p6aj642801864_print_status
+        to: failed
+      - trigger: state
+        entity_id: binary_sensor.x2d_20p6aj642801864_print_error
+        to: "on"
+    actions:
+      - action: notify.coles_phone
+        data:
+          title: "Print problem"
+          message: "{{ states('sensor.x2d_20p6aj642801864_task_name') }}: status {{ states('sensor.x2d_20p6aj642801864_print_status') }}. Check the printer."
+          data:
+            entity_id: camera.x2d_20p6aj642801864_camera
+            push:
+              interruption-level: time-sensitive
+  # ---- 2026-12-04: network alerts ----
+  - id: home_internet_down
+    alias: "Internet down"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.internet
+        to: "off"
+        for: "00:02:00"
+    actions:
+      - action: rest_command.homelab_ntfy
+        data:
+          title: "Internet is down"
+          message: "No reply from 1.1.1.1 or 8.8.8.8 for 2 minutes. LAN, Jellyfin at home and the HomePod still work."
+      - action: script.announce
+        data:
+          message: "Heads up. The internet connection is down."
+  - id: home_internet_back
+    alias: "Internet back"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.internet
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: template
+        value_template: "{{ (now() - trigger.from_state.last_changed).total_seconds() > 120 }}"
+    actions:
+      - action: notify.coles_phone
+        data:
+          title: "Internet is back"
+          message: "It was down for {{ ((now() - trigger.from_state.last_changed).total_seconds() / 60) | round(0) | int }} minutes (since {{ trigger.from_state.last_changed.astimezone().strftime('%-I:%M %p') }})."
+  - id: home_unifi_device_offline
+    alias: "UniFi AP or switch offline"
+    triggers:
+      - trigger: template
+        value_template: "{{ states('sensor.u7_lite_state') not in ['connected', 'upgrading', 'provisioning', 'getting_ready', 'unavailable', 'unknown'] }}"
+        for: "00:03:00"
+        id: ap
+      - trigger: template
+        value_template: "{{ states('sensor.usw_pro_xg_8_poe_state') not in ['connected', 'upgrading', 'provisioning', 'getting_ready', 'unavailable', 'unknown'] }}"
+        for: "00:03:00"
+        id: switch
+    actions:
+      - variables:
+          what: "{{ 'Wi-Fi access point (U7 Lite)' if trigger.id == 'ap' else 'Switch (USW Pro XG 8)' }}"
+          st: "{{ states('sensor.u7_lite_state') if trigger.id == 'ap' else states('sensor.usw_pro_xg_8_poe_state') }}"
+      - action: rest_command.homelab_ntfy
+        data:
+          title: "{{ what }} offline"
+          message: "UniFi reports it as '{{ st }}' for 3 minutes."
+      - action: notify.coles_phone
+        data:
+          title: "{{ what }} offline"
+          message: "UniFi reports it as '{{ st }}' for 3 minutes."
+      - action: script.announce
+        data:
+          message: "The {{ 'Wi-Fi access point' if trigger.id == 'ap' else 'network switch' }} is offline."
+  # ---- 2026-12-04: 3D printer extras ----
+  - id: home_printer_progress
+    alias: "3D printer: progress on the phone"
+    mode: restart
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.x2d_20p6aj642801864_print_progress
+        above: 0
+        id: start
+      - trigger: numeric_state
+        entity_id: sensor.x2d_20p6aj642801864_print_progress
+        above: 25
+      - trigger: numeric_state
+        entity_id: sensor.x2d_20p6aj642801864_print_progress
+        above: 50
+      - trigger: numeric_state
+        entity_id: sensor.x2d_20p6aj642801864_print_progress
+        above: 75
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.3d_printer_printing
+        state: "on"
+    actions:
+      - action: notify.coles_phone
+        data:
+          title: "Printing: {{ states('sensor.x2d_20p6aj642801864_task_name') }}"
+          message: >-
+            {{ states('sensor.x2d_20p6aj642801864_print_progress') }}% done, about {{ (states('sensor.x2d_20p6aj642801864_remaining_time') | float(0) / 60) | round(1) }} h left
+            (layer {{ states('sensor.x2d_20p6aj642801864_current_layer') }}/{{ states('sensor.x2d_20p6aj642801864_total_layer_count') }}).
+          data:
+            tag: printer-progress
+            group: printer
+            push:
+              interruption-level: passive
+            entity_id: camera.x2d_20p6aj642801864_camera
+  - id: home_printer_done_announce
+    alias: "3D printer: announce finish/failure on the HomePod"
+    triggers:
+      - trigger: state
+        entity_id: sensor.x2d_20p6aj642801864_print_status
+        to: finish
+        id: done
+      - trigger: state
+        entity_id: sensor.x2d_20p6aj642801864_print_status
+        to: failed
+        id: failed
+    actions:
+      - action: notify.coles_phone
+        data:
+          message: clear_notification
+          data:
+            tag: printer-progress
+      - action: script.announce
+        data:
+          message: >-
+            {{ 'Your print, ' ~ states('sensor.x2d_20p6aj642801864_task_name') ~ ', is done.' if trigger.id == 'done'
+               else 'Your print failed. Please check the printer.' }}
+  - id: home_printer_left_running
+    alias: "3D printer: you left while it is printing"
+    triggers:
+      - trigger: state
+        entity_id: person.wubz
+        from: home
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.3d_printer_printing
+        state: "on"
+    actions:
+      - action: notify.coles_phone
+        data:
+          title: "Printer still running"
+          message: "{{ states('sensor.x2d_20p6aj642801864_task_name') }}: {{ states('sensor.x2d_20p6aj642801864_print_progress') }}% done, about {{ (states('sensor.x2d_20p6aj642801864_remaining_time') | float(0) / 60) | round(1) }} h left."
+          data:
+            entity_id: camera.x2d_20p6aj642801864_camera
+  # ---- 2026-12-04: server problems also spoken on the HomePod (home, 9:00-23:00) ----
+  - id: home_server_alert_announce
+    alias: "Server problem: announce on the HomePod"
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.nas_pools_healthy
+        to: "on"
+        id: pool
+      - trigger: numeric_state
+        entity_id: sensor.nas_main_free
+        below: 60
+        id: full
+    actions:
+      - action: script.announce
+        data:
+          message: >-
+            {{ 'Server alert. A storage pool on the NAS has a problem.' if trigger.id == 'pool'
+               else 'Server alert. The main storage pool is almost full.' }}
+  # ---- 2026-12-04: auto-pause the X2D on a print error or a fatal/serious HMS error (user asked) ----
+  - id: home_printer_auto_pause
+    alias: "3D printer: auto-pause on error"
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.x2d_20p6aj642801864_print_error
+        to: "on"
+        id: print_error
+      - trigger: template
+        value_template: >-
+          {{ states.binary_sensor.x2d_20p6aj642801864_hms_errors.attributes.items()
+             | selectattr('0', 'search', 'Severity')
+             | selectattr('1', 'in', ['fatal', 'serious']) | list | count > 0 }}
+        id: hms
+    conditions:
+      - condition: state
+        entity_id: input_boolean.printer_auto_pause
+        state: "on"
+      - condition: state
+        entity_id: sensor.x2d_20p6aj642801864_print_status
+        state: running
+    actions:
+      - variables:
+          what: >-
+            {% if trigger.id == 'hms' %}{% set a = states.binary_sensor.x2d_20p6aj642801864_hms_errors.attributes %}{{ a.get('1-Error', 'HMS error') }} ({{ a.get('1-Severity', '') }}){% else %}{{ state_attr('binary_sensor.x2d_20p6aj642801864_print_error', 'error') or 'print error' }}{% endif %}
+      - action: button.press
+        target:
+          entity_id: button.x2d_20p6aj642801864_pause
+      - action: notify.coles_phone
+        data:
+          title: "Print auto-paused"
+          message: "{{ states('sensor.x2d_20p6aj642801864_task_name') }} was paused at {{ states('sensor.x2d_20p6aj642801864_print_progress') }}%: {{ what }}. Check it, then Resume or Stop from the dashboard."
+          data:
+            entity_id: camera.x2d_20p6aj642801864_camera
+            push:
+              interruption-level: time-sensitive
+      - action: rest_command.homelab_ntfy
+        data:
+          title: "Print auto-paused"
+          message: "{{ states('sensor.x2d_20p6aj642801864_task_name') }}: {{ what }}"
+      - action: script.announce
+        data:
+          message: "I paused your print because the printer reported a problem."

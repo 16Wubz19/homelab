@@ -1,0 +1,152 @@
+---
+# Authentik (SSO for every *.example.com app). Moved from saltbox Docker 2026-11-28.
+# saltbox nginx still terminates TLS for auth.example.com and does forward-auth, it just proxies to
+# this LoadBalancer (10.0.10.220:9000) instead of the old authentik-server container.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: authentik
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: authentik
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+    controllers:
+      postgres:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/library/postgres
+              tag: 16.16-alpine
+            env:
+              POSTGRES_USER: authentik
+              POSTGRES_DB: authentik
+              PGDATA: /var/lib/postgresql/data/pgdata
+            envFrom:
+              - secretRef:
+                  name: authentik
+            probes:
+              liveness: &pgprobe
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["pg_isready", "-U", "authentik", "-d", "authentik"]
+                  periodSeconds: 10
+                  failureThreshold: 6
+              readiness: *pgprobe
+            resources:
+              requests:
+                cpu: 20m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+      server:
+        replicas: 1
+        strategy: RollingUpdate
+        containers:
+          app: &ak
+            image:
+              repository: ghcr.io/goauthentik/server
+              tag: 2026.8.7
+            args: ["server"]
+            env: &akenv
+              TZ: America/New_York
+              AUTHENTIK_POSTGRESQL__HOST: authentik-postgres
+              AUTHENTIK_POSTGRESQL__USER: authentik
+              AUTHENTIK_POSTGRESQL__NAME: authentik
+              AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+            envFrom: &akenvfrom
+              - secretRef:
+                  name: authentik
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: { path: /-/health/live/, port: 9000 }
+                  initialDelaySeconds: 30
+                  periodSeconds: 15
+                  failureThreshold: 6
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: { path: /-/health/ready/, port: 9000 }
+                  periodSeconds: 10
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: { path: /-/health/live/, port: 9000 }
+                  periodSeconds: 10
+                  failureThreshold: 60
+            resources:
+              requests:
+                cpu: 50m
+                memory: 768Mi
+              limits:
+                memory: 1536Mi
+      worker:
+        replicas: 1
+        strategy: RollingUpdate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/goauthentik/server
+              tag: 2026.8.7
+            args: ["worker"]
+            env: *akenv
+            envFrom: *akenvfrom
+            resources:
+              requests:
+                cpu: 20m
+                memory: 384Mi
+              limits:
+                memory: 1Gi
+    service:
+      postgres:
+        controller: postgres
+        ports:
+          postgres:
+            port: 5432
+      server:
+        controller: server
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.220
+        ports:
+          http:
+            port: 9000
+          metrics:
+            port: 9300
+    persistence:
+      pgdata:
+        existingClaim: authentik-postgres
+        advancedMounts:
+          postgres:
+            app:
+              - path: /var/lib/postgresql/data
+      media:
+        existingClaim: authentik-media
+        advancedMounts:
+          server:
+            app:
+              - path: /media
+          worker:
+            app:
+              - path: /media
+      blueprints:
+        type: configMap
+        name: authentik-blueprints
+        advancedMounts:
+          worker:
+            app:
+              - path: /blueprints/custom
+                readOnly: true

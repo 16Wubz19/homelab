@@ -1,0 +1,68 @@
+---
+# Grafana Alloy: ships Kubernetes pod logs to Loki (Logs dashboard).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: alloy
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: alloy
+  interval: 1h
+  values:
+    controllers:
+      alloy:
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        serviceAccount:
+          identifier: alloy
+        pod:
+          # Alloy reads pod logs through the Kubernetes API, so it needs its token
+          automountServiceAccountToken: true
+        containers:
+          app:
+            image:
+              repository: docker.io/grafana/alloy
+              tag: v1.20.1@sha256:2aa2099af76c0098d4af7a4d6e48f86cb66dc1a000222ad927a1c67c6542d13f
+            args:
+              - run
+              - /etc/alloy/config.alloy
+              - --storage.path=/var/lib/alloy
+              - --server.http.listen-addr=0.0.0.0:12345
+            resources:
+              requests:
+                cpu: 20m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+    serviceAccount:
+      alloy: {}
+    rbac:
+      roles:
+        alloy:
+          type: ClusterRole
+          rules:
+            - apiGroups: [""]
+              resources: ["pods", "pods/log", "namespaces", "nodes"]
+              verbs: ["get", "list", "watch"]
+      bindings:
+        alloy:
+          type: ClusterRoleBinding
+          roleRef:
+            identifier: alloy
+          subjects:
+            - identifier: alloy
+    persistence:
+      config:
+        type: configMap
+        name: alloy-config
+        globalMounts:
+          - path: /etc/alloy/config.alloy
+            subPath: config.alloy
+            readOnly: true
+      data:
+        type: emptyDir
+        globalMounts:
+          - path: /var/lib/alloy

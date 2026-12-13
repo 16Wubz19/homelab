@@ -1,0 +1,46 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./secret.sops.yaml
+  - ./ocirepository.yaml
+  - ./pvc.yaml
+  - ./helmrelease.yaml
+configMapGenerator:
+  - name: grafana-provisioning
+    files:
+      - datasources.yaml=./resources/provisioning-datasources.yaml
+      - dashboards.yaml=./resources/provisioning-dashboards.yaml
+      - alerting.yaml=./resources/provisioning-alerting.yaml
+  - name: grafana-dashboards-network
+    files:
+      - netflow.json=./resources/dashboards/network/netflow.json
+      - router.json=./resources/dashboards/network/router.json
+      - edge.json=./resources/dashboards/network/edge.json
+      - crowdsec.json=./resources/dashboards/network/crowdsec.json
+      - snowflake.json=./resources/dashboards/network/snowflake.json
+      - website.json=./resources/dashboards/network/website.json
+      - unifi-clients.json=./resources/dashboards/network/unifi-clients.json
+      - unifi-sites.json=./resources/dashboards/network/unifi-sites.json
+      - unifi-switch.json=./resources/dashboards/network/unifi-switch.json
+      - unifi-ap.json=./resources/dashboards/network/unifi-ap.json
+  - name: grafana-dashboards-infrastructure
+    files:
+      - esxi.json=./resources/dashboards/infrastructure/esxi.json
+      - homelab-health.json=./resources/dashboards/infrastructure/homelab-health.json
+      - logs.json=./resources/dashboards/infrastructure/logs.json
+      - overview.json=./resources/dashboards/infrastructure/overview.json
+      - saltbox.json=./resources/dashboards/infrastructure/saltbox.json
+      - truenas.json=./resources/dashboards/infrastructure/truenas.json
+  - name: grafana-dashboards-kubernetes
+    files:
+      - k8s-views-global.json=./resources/dashboards/kubernetes/k8s-views-global.json
+      - k8s-views-namespaces.json=./resources/dashboards/kubernetes/k8s-views-namespaces.json
+      - k8s-views-nodes.json=./resources/dashboards/kubernetes/k8s-views-nodes.json
+      - k8s-views-pods.json=./resources/dashboards/kubernetes/k8s-views-pods.json
+      - node-exporter-full.json=./resources/dashboards/kubernetes/node-exporter-full.json
+generatorOptions:
+  disableNameSuffixHash: true
+  # dashboards use Grafana's own ${...} variables; keep Flux envsubst away from them
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled

@@ -1,0 +1,23 @@
+# Read-only Docker API for Uptime Kuma (only the k8s node may connect; ufw also limits it)
+services:
+  docker-socket-proxy:
+    image: wollomatic/socket-proxy:1.14.0
+    container_name: docker-socket-proxy
+    restart: unless-stopped
+    user: "65534:109"
+    read_only: true
+    mem_limit: 64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - "-loglevel=warn"
+      - "-listenip=0.0.0.0"
+      - "-allowfrom=10.0.10.210"
+      - "-allowGET=^(/v[0-9.]+)?/(_ping|version|containers/json|containers/[a-zA-Z0-9_.-]+/json)$"
+      - "-watchdoginterval=300"
+      - "-stoponwatchdog"
+      - "-shutdowngracetime=5"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "10.0.50.20:2375:2375"

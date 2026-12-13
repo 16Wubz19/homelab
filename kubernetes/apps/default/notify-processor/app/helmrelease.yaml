@@ -1,0 +1,44 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: notify-processor
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: notify-processor
+  interval: 1h
+  values:
+    controllers:
+      notify-processor:
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: docker.io/library/python
+              tag: 3.12-slim
+            command: ["python3", "/scripts/notify_processor.py"]
+            env:
+              PYTHONUNBUFFERED: "1"
+              OLLAMA_URL: http://10.0.10.104:11434/api/generate
+              OLLAMA_MODEL: qwen2.5:1.5b
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi # actual use ~27Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 256Mi
+    service:
+      app:
+        ports:
+          http:
+            port: 8400
+    persistence:
+      script:
+        type: configMap
+        name: notify-processor-script
+        globalMounts:
+          - path: /scripts
+            readOnly: true

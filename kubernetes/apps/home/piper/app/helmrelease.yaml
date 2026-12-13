@@ -1,0 +1,36 @@
+---
+# Local text-to-speech for Home Assistant (Wyoming protocol, 2026-12-04): HomePod announcements work without
+# internet. HA: Wyoming integration -> piper.home.svc.cluster.local:10200. Voice downloads once into the PVC.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: piper
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: piper
+  interval: 1h
+  values:
+    controllers:
+      piper:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/rhasspy/wyoming-piper
+              tag: 2.5.4
+            args:
+              ["--voice", "en_US-lessac-medium", "--data-dir", "/data", "--download-dir", "/data"]
+            resources:
+              requests: { cpu: 20m, memory: 128Mi }
+              limits: { memory: 1Gi }
+    service:
+      app:
+        ports:
+          wyoming:
+            port: 10200
+    persistence:
+      data:
+        existingClaim: piper
+        globalMounts:
+          - path: /data

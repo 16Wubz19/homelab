@@ -1,0 +1,80 @@
+---
+# Checkrr: weekly (Sun 04:00) scan of the whole library for corrupt / unplayable files (ffprobe,
+# magic number, mime type). REPORT-ONLY - it never deletes. Web UI: http://10.0.10.215:8585
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: checkrr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: checkrr
+  interval: 1h
+  values:
+    controllers:
+      checkrr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/aetaric/checkrr
+              tag: 3.6.1
+            command:
+              ["/bin/sh", "-c", "touch /config/checkrr.db && exec /checkrr -c /etc/checkrr.yaml"]
+            env:
+              TZ: America/New_York
+            resources:
+              requests:
+                cpu: 20m
+                memory: 64Mi # actual use ~18Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 1Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 8585
+    persistence:
+      config:
+        existingClaim: checkrr
+        globalMounts:
+          - path: /config
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /tv
+            subPath: tv
+            readOnly: true
+          - path: /anime
+            subPath: anime
+            readOnly: true
+          - path: /movies
+            subPath: movies
+            readOnly: true
+      media2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /tv2
+            subPath: tv
+            readOnly: true
+          - path: /movies2
+            subPath: movies
+            readOnly: true
+      checkrr-config:
+        type: configMap
+        name: checkrr-config
+        globalMounts:
+          - path: /etc/checkrr.yaml
+            subPath: checkrr.yaml
+            readOnly: true

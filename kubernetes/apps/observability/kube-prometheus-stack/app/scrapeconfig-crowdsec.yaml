@@ -1,0 +1,15 @@
+---
+# saltbox CrowdSec (nginx sites): saltbox/scripts/crowdsec_metrics.py (cron */2) writes
+# config/homelab-exporter/crowdsec, served by the homelab-exporter busybox httpd. Grafana: Network/CrowdSec.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: crowdsec-saltbox
+spec:
+  scrapeInterval: 60s
+  metricsPath: /crowdsec
+  fallbackScrapeProtocol: PrometheusText0.0.4
+  staticConfigs:
+    - targets: ["10.0.10.204:9105"]
+      labels:
+        job: crowdsec-saltbox

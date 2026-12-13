@@ -1,0 +1,55 @@
+---
+# Unpackerr: extracts .rar'd torrent downloads so Sonarr/Radarr can import them (paths match
+# what the arrs see: /downloads on main, /downloads2 on hdd). Extracted copies are cleaned up after import.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: unpackerr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: unpackerr
+  interval: 1h
+  values:
+    controllers:
+      unpackerr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/unpackerr/unpackerr
+              tag: v0.16.1
+            env:
+              TZ: America/New_York
+              UN_SONARR_0_URL: http://sonarr.media.svc.cluster.local:8989
+              UN_SONARR_0_PATHS_0: /downloads
+              UN_SONARR_0_PATHS_1: /downloads2
+              UN_RADARR_0_URL: http://radarr.media.svc.cluster.local:7878
+              UN_RADARR_0_PATHS_0: /downloads
+              UN_RADARR_0_PATHS_1: /downloads2
+              UN_PARALLEL: 2
+            envFrom:
+              - secretRef:
+                  name: unpackerr
+            resources:
+              requests:
+                cpu: 20m
+                memory: 192Mi # actual use ~126Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 512Mi
+    persistence:
+      downloads:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /downloads
+            subPath: downloads
+      downloads2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /downloads2
+            subPath: downloads

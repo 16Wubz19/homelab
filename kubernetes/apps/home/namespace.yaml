@@ -1,0 +1,10 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: home
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # Home Assistant uses the host network for device discovery (mDNS, SSDP)
+    pod-security.kubernetes.io/enforce: privileged

@@ -1,0 +1,49 @@
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+
+common:
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+# Retention: everything is kept forever (retention_period 0s) except router
+# NetFlow records, which are high-volume and only kept 30 days, and logs that hold
+# visitors' IP addresses (web server, CrowdSec, edge/tunnel, Authentik): 90 days,
+# as promised on example.com/privacy and /terms.
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+limits_config:
+  # dashboards group flows by remote IP; the default cap of 500 series is too low
+  max_query_series: 20000
+  retention_period: 0s
+  retention_stream:
+    - selector: '{job="netflow"}'
+      priority: 1
+      period: 30d
+    - selector: '{container_name=~"nginx-proxy|crowdsec"}'
+      priority: 2
+      period: 90d
+    - selector: '{namespace=~"network|security"}'
+      priority: 3
+      period: 90d

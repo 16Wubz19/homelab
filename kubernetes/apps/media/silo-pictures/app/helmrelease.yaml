@@ -1,0 +1,55 @@
+---
+# Silo profile pictures: small page to give Silo profiles a picture (anime characters, web search, own photo,
+# with cropping). https://silo.example.com/wubz-pictures/ (saltbox nginx, home network only). Uses a Silo admin API key;
+# a profile with a PIN needs its PIN. Code: ./resources (server.py + index.html).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: silo-pictures
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: silo-pictures
+  interval: 1h
+  values:
+    controllers:
+      silo-pictures:
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13-alpine
+            command: ["python3", "-u", "/app/server.py"]
+            env:
+              SILO_URL: http://silo.media.svc.cluster.local:8092/api/v2
+              SILO_ACCOUNT: "1"
+            envFrom:
+              - secretRef:
+                  name: silo-pictures-secret
+            resources:
+              requests:
+                cpu: 5m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 8093
+    persistence:
+      code:
+        type: configMap
+        name: silo-pictures-code
+        globalMounts:
+          - path: /app

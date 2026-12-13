@@ -1,0 +1,69 @@
+---
+# Navidrome: music streaming (web + Subsonic apps: Symfonium, Substreamer, play:Sub...). Reads /music read-only.
+# First visit creates the admin account. Added 2026-11-29.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: navidrome
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: navidrome
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+    controllers:
+      navidrome:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/deluan/navidrome
+              tag: 0.65.0
+            env:
+              TZ: America/New_York
+              ND_MUSICFOLDER: /music
+              ND_DATAFOLDER: /data
+              ND_SCANNER_SCHEDULE: "@every 30m" # NFS: the file watcher misses files written by Lidarr, so scan on a timer
+              ND_ENABLEINSIGHTSCOLLECTOR: "false"
+              # web login = Authentik: nginx (music.example.com) sends the signed-in user; only trusted from nginx.
+              # Subsonic phone apps (/rest) keep using their Navidrome password.
+              ND_EXTAUTH_TRUSTEDSOURCES: 10.0.10.204/32
+              ND_EXTAUTH_USERHEADER: Remote-User
+              ND_LASTFM_ENABLED: "false"
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 768Mi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        # only nginx (saltbox .204, which adds the Authentik user) may reach Navidrome; apps use music.example.com
+        loadBalancerSourceRanges:
+          - 10.0.10.204/32
+        ports:
+          http:
+            port: 4533
+    persistence:
+      data:
+        existingClaim: navidrome
+        globalMounts:
+          - path: /data
+      music:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /music
+            subPath: music
+            readOnly: true

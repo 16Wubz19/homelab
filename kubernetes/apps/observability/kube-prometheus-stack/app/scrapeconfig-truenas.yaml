@@ -1,0 +1,16 @@
+---
+# Bare-metal TrueNAS (.89) host stats: saltbox/scripts/truenas_metrics.py (cron every minute) runs
+# truenas_host_probe.py on the NAS over SSH and writes config/homelab-exporter/truenas, served by the
+# homelab-exporter busybox httpd. Grafana: Infrastructure/TrueNAS. Home Assistant: homelab.yaml.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: truenas-host
+spec:
+  scrapeInterval: 60s
+  metricsPath: /truenas
+  fallbackScrapeProtocol: PrometheusText0.0.4
+  staticConfigs:
+    - targets: ["10.0.10.204:9105"]
+      labels:
+        job: truenas-host

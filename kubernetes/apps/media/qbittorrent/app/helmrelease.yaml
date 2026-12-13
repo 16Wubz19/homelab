@@ -1,0 +1,90 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: qbittorrent
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: qbittorrent
+  interval: 1h
+  values:
+    controllers:
+      qbittorrent:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: lscr.io/linuxserver/qbittorrent
+              tag: latest@sha256:3d4c4545d51a690a0df15a2ff99038823a88a9822df8e794526447b9afbd7384
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+              WEBUI_PORT: "8080"
+            resources:
+              requests:
+                cpu: 50m
+                memory: 512Mi # actual use ~380Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 4Gi
+    service:
+      app:
+        # keep the Docker-era name; sonarr/radarr call qbittorrent:8080
+        forceRename: qbittorrent
+        primary: true
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.204/32
+        ports:
+          http:
+            port: 8080
+      bittorrent:
+        # Incoming peer connections (was published on the saltbox in Docker)
+        forceRename: qbittorrent-bt
+        controller: qbittorrent
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.216
+        ports:
+          bt-tcp:
+            port: 50123
+            protocol: TCP
+          bt-udp:
+            port: 50123
+            protocol: UDP
+    route:
+      app:
+        hostnames:
+          - "qbit.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 8080
+    persistence:
+      config:
+        existingClaim: qbittorrent
+        globalMounts:
+          - path: /config
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /downloads
+            subPath: downloads
+      media2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /downloads2
+            subPath: downloads

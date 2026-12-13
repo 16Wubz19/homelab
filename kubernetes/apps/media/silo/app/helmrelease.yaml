@@ -1,0 +1,87 @@
+---
+# Silo (https://github.com/Silo-Server/silo-server): second media server, ONLY for the Apple TVs (Silo's tvOS app
+# has a Netflix-style profile picker). Jellyfin stays the main server. Silo reads the same media folders READ-ONLY,
+# so it can never change or delete anything. Pre-release software: omnibus image (Silo + bundled PostgreSQL +
+# Redis in one container, data on the "silo" PVC).
+# LAN + public via DMZ Caddy (https://silo.example.com): web/app http://10.0.10.215:8092, Jellyfin-compatible API :8096, audiobook API :13378.
+# Media inside the container: /mnt/media/main = NAS main/Media, /mnt/media/hdd = NAS hdd/Media.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: silo
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: silo
+  interval: 1h
+  values:
+    controllers:
+      silo:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/silo-server/silo-server
+              tag: latest
+            env:
+              TZ: America/New_York
+              PORT: "8080"
+              JF_PORT: "8096"
+              ABS_PORT: "13378"
+              PUID: "568"
+              PGID: "568"
+              ENABLE_REDIS: "true"
+              ENABLE_MEILISEARCH: "false"
+            envFrom:
+              - secretRef:
+                  name: silo-secret
+            resources:
+              requests:
+                cpu: 100m
+                memory: 1Gi
+              limits:
+                memory: 4Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+          - 100.64.0.0/10
+          - 10.0.50.10/32 # DMZ Caddy (public https://silo.example.com)
+        ports:
+          http:
+            port: 8092
+            targetPort: 8080
+          jellyfin:
+            port: 8096
+          abs:
+            port: 13378
+    persistence:
+      config:
+        existingClaim: silo
+        globalMounts:
+          - path: /config
+      transcode:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp/silo-transcode
+          - path: /tmp/silo-download-artifacts
+            subPath: download-artifacts
+      main:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /mnt/media/main
+            readOnly: true
+      hdd:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /mnt/media/hdd
+            readOnly: true

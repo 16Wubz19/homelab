@@ -1,0 +1,75 @@
+---
+# Eclipse Mosquitto MQTT broker for Home Assistant + smart devices (2026-12-04).
+# Users (secret mosquitto): homeassistant (HA's MQTT integration), devices (Zigbee2MQTT/ESPHome/Tasmota/etc. later).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mosquitto
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: mosquitto
+  interval: 1h
+  values:
+    controllers:
+      mosquitto:
+        strategy: Recreate
+        initContainers:
+          passwd:
+            image:
+              repository: docker.io/library/eclipse-mosquitto
+              tag: 2.0.22
+            command: ["sh", "-c"]
+            args:
+              - >-
+                touch /mosquitto/auth/passwd && chmod 0700 /mosquitto/auth/passwd &&
+                mosquitto_passwd -b /mosquitto/auth/passwd homeassistant "$MQTT_HA_PASS" &&
+                mosquitto_passwd -b /mosquitto/auth/passwd devices "$MQTT_DEVICES_PASS" &&
+                chown 1883:1883 /mosquitto/auth/passwd
+            envFrom:
+              - secretRef:
+                  name: mosquitto
+        containers:
+          app:
+            image:
+              repository: docker.io/library/eclipse-mosquitto
+              tag: 2.0.22
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket: { port: 1883 }
+                  periodSeconds: 30
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  tcpSocket: { port: 1883 }
+            resources:
+              requests: { cpu: 10m, memory: 16Mi }
+              limits: { memory: 256Mi }
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.223
+        ports:
+          mqtt:
+            port: 1883
+    persistence:
+      data:
+        existingClaim: mosquitto
+        globalMounts:
+          - path: /mosquitto/data
+      config:
+        type: configMap
+        name: mosquitto-config
+        globalMounts:
+          - path: /mosquitto/config/mosquitto.conf
+            subPath: mosquitto.conf
+            readOnly: true
+      auth:
+        type: emptyDir
+        globalMounts:
+          - path: /mosquitto/auth

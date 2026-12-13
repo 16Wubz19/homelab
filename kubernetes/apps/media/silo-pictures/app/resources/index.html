@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile pictures</title>
+<style>
+  :root { --bg:#101010; --card:#1a1a1c; --line:#333; --text:#eee; --muted:#999; --blue:#1a55b8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:900px; margin:0 auto; padding:28px 16px 64px; }
+  h1 { font:600 2rem/1.2 Georgia,"Times New Roman",serif; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 26px; }
+  .grid { display:flex; flex-wrap:wrap; gap:22px; }
+  .prof { width:130px; text-align:center; cursor:pointer; background:none; border:0; color:inherit; font:inherit; padding:0; }
+  .av { width:130px; height:130px; border-radius:10px; background:#2a2a2e center/cover no-repeat; display:flex; align-items:center;
+        justify-content:center; font-size:48px; color:#888; border:2px solid transparent; }
+  .prof:hover .av, .prof:focus .av { border-color:#fff; }
+  .prof span { display:block; margin-top:8px; }
+  .prof small { color:var(--muted); }
+  .dlg { position:fixed; inset:0; background:rgba(0,0,0,.75); display:flex; align-items:center; justify-content:center; padding:16px; z-index:10; }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; width:min(640px,100%); max-height:92vh; overflow:auto; }
+  .box h2 { margin:0 0 12px; font-size:1.2rem; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .tabs button, .row button { background:#26262a; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 12px; font:inherit; cursor:pointer; }
+  .tabs button.on { background:var(--blue); border-color:var(--blue); }
+  .row { display:flex; gap:8px; justify-content:flex-end; margin-top:14px; }
+  .row button.pri { background:var(--blue); border-color:var(--blue); }
+  input[type=search], input.pin { width:100%; padding:9px 11px; border-radius:6px; border:1px solid var(--line); background:#0d0d0f; color:var(--text); font:inherit; }
+  .res { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; margin-top:10px; }
+  .res img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:6px; cursor:pointer; background:#222; }
+  .note { color:var(--muted); font-size:.9rem; margin-top:8px; min-height:1.2em; }
+  .crop { width:min(360px,100%); aspect-ratio:1; margin:0 auto; overflow:hidden; position:relative; border-radius:10px; background:#000; touch-action:none; cursor:grab; }
+  .crop img { position:absolute; left:0; top:0; transform-origin:0 0; user-select:none; pointer-events:none; }
+  input[type=range] { width:100%; margin-top:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Profile pictures</h1>
+  <p class="sub">Pick a profile, then choose an anime character, search the web, or use a photo from this device.</p>
+  <div class="grid" id="grid">Loading…</div>
+</main>
+<script>
+(function () {
+  var grid = document.getElementById("grid");
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === "text") e.textContent = attrs[k]; else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { e.appendChild(c); });
+    return e;
+  }
+  function dialog(title, body, buttons) {
+    var d = el("div", { class: "dlg" }, [el("div", { class: "box" }, [el("h2", { text: title })].concat(body).concat([el("div", { class: "row" }, buttons)]))]);
+    document.body.appendChild(d); return d;
+  }
+  function load() {
+    fetch("api/profiles").then(function (r) { return r.json(); }).then(function (list) {
+      grid.innerHTML = "";
+      list.forEach(function (p) {
+        var av = el("div", { class: "av" });
+        if (p.img) av.style.backgroundImage = "url('api/avatar/" + p.id + "?v=" + Date.now() + "')"; else av.textContent = (p.name || "?").charAt(0).toUpperCase();
+        grid.appendChild(el("button", { class: "prof", onclick: function () { picture(p); } }, [av, el("span", { text: p.name }), p.pin ? el("small", { text: "PIN" }) : el("small", { text: "" })]));
+      });
+    }).catch(function () { grid.textContent = "Couldn't reach Silo. Try again in a minute."; });
+  }
+
+  function picture(p) {
+    var res = el("div", { class: "res" }), note = el("div", { class: "note" });
+    var q = el("input", { type: "search", placeholder: "Search, e.g. Frieren or sunset", "aria-label": "Search pictures" });
+    var file = el("input", { type: "file", accept: "image/*", style: "display:none" });
+    var mode = "anime", timer;
+    file.addEventListener("change", function () {
+      var f = file.files && file.files[0]; if (!f) return;
+      var r = new FileReader(); r.onload = function () { d.remove(); crop(p, r.result); }; r.readAsDataURL(f);
+    });
+    var tabs = el("div", { class: "tabs" });
+    [["anime", "Anime characters"], ["web", "Web pictures"], ["device", "From this device"]].forEach(function (t) {
+      var b = el("button", { text: t[1], onclick: function () {
+        mode = t[0]; Array.prototype.forEach.call(tabs.children, function (x) { x.className = ""; }); b.className = "on";
+        if (mode === "device") return file.click();
+        if (q.value) run(); q.focus();
+      } });
+      if (t[0] === mode) b.className = "on";
+      tabs.appendChild(b);
+    });
+    q.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(run, 400); });
+    function run() {
+      var term = q.value.trim(); if (!term) return;
+      note.textContent = "Searching…";
+      var job = mode === "anime"
+        ? fetch("https://graphql.anilist.co", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query: "query($s:String){Page(perPage:30){characters(search:$s){name{full} image{large}}}}", variables: { s: term } }) })
+            .then(function (r) { return r.json(); })
+            .then(function (j) { return ((j.data && j.data.Page.characters) || []).filter(function (c) { return c.image && c.image.large && !/default\.jpg$/.test(c.image.large); })
+              .map(function (c) { return { src: c.image.large, title: c.name.full }; }); })
+        : fetch("https://api.openverse.org/v1/images/?page_size=30&mature=false&q=" + encodeURIComponent(term))
+            .then(function (r) { return r.json(); })
+            .then(function (j) { return (j.results || []).map(function (x) { return { src: x.thumbnail, title: x.title, credit: (x.creator ? x.creator + ", " : "") + (x.license || "").toUpperCase() }; }); });
+      job.then(function (list) {
+        res.innerHTML = ""; note.textContent = list.length ? "" : "Nothing found.";
+        list.forEach(function (it) { res.appendChild(el("img", { src: it.src, alt: it.title || "", title: it.title || "", loading: "lazy", onclick: function () { d.remove(); crop(p, it.src, it.credit); } })); });
+      }).catch(function () { note.textContent = "Search failed. Try again."; });
+    }
+    var d = dialog("Picture for " + p.name, [tabs, q, note, res, file], [el("button", { text: "Cancel", onclick: function () { d.remove(); } })]);
+    setTimeout(function () { q.focus(); }, 30);
+  }
+
+  function crop(p, src, credit) {
+    var box = el("div", { class: "crop" }), img = el("img", { alt: "" }); img.crossOrigin = "anonymous"; box.appendChild(img);
+    var zoom = el("input", { type: "range", min: "1", max: "4", step: "0.01", value: "1", "aria-label": "Zoom" });
+    var st = { s: 1, base: 1, x: 0, y: 0 }, drag = null;
+    function S() { return box.clientWidth || 320; }
+    function clamp() {
+      var w = img.naturalWidth * st.base * st.s, h = img.naturalHeight * st.base * st.s;
+      st.x = Math.min(0, Math.max(S() - w, st.x)); st.y = Math.min(0, Math.max(S() - h, st.y));
+      img.style.transform = "translate(" + st.x + "px," + st.y + "px) scale(" + st.base * st.s + ")";
+    }
+    img.onload = function () { st.base = S() / Math.min(img.naturalWidth, img.naturalHeight); st.x = (S() - img.naturalWidth * st.base) / 2; st.y = (S() - img.naturalHeight * st.base) / 4; clamp(); };
+    img.onerror = function () { d.remove(); alert("That picture can't be used. Try another one."); };
+    img.src = src;
+    zoom.addEventListener("input", function () {
+      var cx = (S() / 2 - st.x) / (st.base * st.s), cy = (S() / 2 - st.y) / (st.base * st.s);
+      st.s = parseFloat(zoom.value); st.x = S() / 2 - cx * st.base * st.s; st.y = S() / 2 - cy * st.base * st.s; clamp();
+    });
+    box.addEventListener("pointerdown", function (e) { drag = { x: e.clientX - st.x, y: e.clientY - st.y }; box.setPointerCapture(e.pointerId); });
+    box.addEventListener("pointermove", function (e) { if (drag) { st.x = e.clientX - drag.x; st.y = e.clientY - drag.y; clamp(); } });
+    box.addEventListener("pointerup", function () { drag = null; });
+    box.addEventListener("wheel", function (e) { e.preventDefault(); zoom.value = Math.min(4, Math.max(1, st.s - e.deltaY / 400)); zoom.dispatchEvent(new Event("input")); }, { passive: false });
+    var pin = p.pin ? el("input", { class: "pin", type: "password", inputmode: "numeric", placeholder: "PIN for " + p.name, "aria-label": "PIN" }) : null;
+    var msg = el("div", { class: "note", text: "Drag to move, zoom to fit." + (credit ? " Image: " + credit : "") });
+    var body = [box, zoom, msg]; if (pin) body.push(pin);
+    var d = dialog("Crop", body, [
+      el("button", { text: "Cancel", onclick: function () { d.remove(); } }),
+      el("button", { class: "pri", text: "Save picture", onclick: function () {
+        var out = 512, c = document.createElement("canvas"); c.width = c.height = out;
+        var k = st.base * st.s, b64;
+        try { c.getContext("2d").drawImage(img, -st.x / k, -st.y / k, S() / k, S() / k, 0, 0, out, out); b64 = c.toDataURL("image/jpeg", 0.9).split(",")[1]; }
+        catch (e) { msg.textContent = "That picture is blocked by its website. Try another one."; return; }
+        msg.textContent = "Saving…";
+        fetch("api/profiles/" + p.id + "/picture", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: b64, pin: pin ? pin.value : "" }) })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (x) { if (x.ok) { d.remove(); load(); } else msg.textContent = x.j.error || "Saving failed."; })
+          .catch(function () { msg.textContent = "Saving failed."; });
+      } })
+    ]);
+  }
+  load();
+})();
+</script>
+</body>
+</html>

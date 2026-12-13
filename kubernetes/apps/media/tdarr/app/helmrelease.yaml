@@ -1,0 +1,78 @@
+---
+# Tdarr SERVER only (moved from saltbox Docker 2026-11-28). All transcoding happens on the desktop's GPU node
+# (WSL, /opt/tdarr/Tdarr_Node), which connects to 10.0.10.215:8266. Server and node versions must match:
+# bump this tag AND the node binary together.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tdarr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: tdarr
+  interval: 1h
+  values:
+    controllers:
+      tdarr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/haveagitgat/tdarr
+              tag: 2.92.01
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+              UMASK_SET: "002"
+              serverIP: 0.0.0.0
+              serverPort: "8266"
+              webUIPort: "8265"
+              internalNode: "false"
+              inContainer: "true"
+              nodeName: TdarrServer
+            resources:
+              requests:
+                cpu: 50m
+                memory: 768Mi
+              limits:
+                memory: 4Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        ports:
+          http:
+            port: 8265
+          server:
+            port: 8266
+    persistence:
+      data:
+        existingClaim: tdarr
+        globalMounts:
+          - path: /app/server
+            subPath: server
+          - path: /app/configs
+            subPath: configs
+          - path: /app/logs
+            subPath: logs
+      # same paths the desktop node uses (//NAS/media -> /media, //NAS/media2 -> /media2)
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /media
+      media2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /media2
+      temp:
+        type: emptyDir
+        globalMounts:
+          - path: /temp

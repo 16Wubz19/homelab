@@ -1,0 +1,41 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: auto-collections
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: auto-collections
+  interval: 1h
+  values:
+    controllers:
+      auto-collections:
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/ghomashudson/jellyfin-auto-collections
+              tag: latest@sha256:ec72e84d60e7e922932a355e1da641c20f23d8cbc8c6656b4620e8cc3aca28b1
+            env:
+              TZ: America/New_York
+            envFrom:
+              - secretRef:
+                  name: auto-collections
+            resources:
+              requests:
+                cpu: 10m
+                memory: 384Mi # idle ~107Mi, Chromium spikes during the 05:00 run
+              limits:
+                memory: 1536Mi # Playwright Chromium for the IMDb charts
+    persistence:
+      config:
+        type: configMap
+        name: auto-collections-config
+        globalMounts:
+          - path: /app/config/config.yaml
+            subPath: config.yaml
+            readOnly: true

@@ -1,0 +1,57 @@
+---
+# Home Assistant: http://10.0.10.210:8123 (host network on the k8s node, so it can discover devices).
+# First visit = onboarding (owner account, home location). Added 2026-11-29.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: home-assistant
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: home-assistant
+  interval: 1h
+  values:
+    defaultPodOptions:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+    controllers:
+      home-assistant:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/home-assistant/home-assistant
+              tag: 2026.11.3
+            env:
+              TZ: America/New_York
+            envFrom:
+              - secretRef:
+                  name: home-assistant # HA_SAB_KEY, HA_JELLYFIN_AUTH for the homelab package
+            resources:
+              requests:
+                cpu: 20m
+                memory: 384Mi
+              limits:
+                memory: 2Gi
+    service:
+      app:
+        controller: home-assistant
+        ports:
+          http:
+            port: 8123
+    persistence:
+      config:
+        existingClaim: home-assistant
+        globalMounts:
+          - path: /config
+      # homelab dashboard + sensors as code (config/ in this folder); configuration.yaml includes them
+      homelab:
+        type: configMap
+        name: home-assistant-homelab
+        globalMounts:
+          - path: /config/packages/homelab.yaml
+            subPath: homelab.yaml
+            readOnly: true
+          - path: /config/dashboards/homelab.yaml
+            subPath: homelab-dashboard.yaml
+            readOnly: true

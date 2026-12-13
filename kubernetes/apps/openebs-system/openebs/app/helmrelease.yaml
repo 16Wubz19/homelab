@@ -1,0 +1,25 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: openebs
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: localpv-provisioner
+      version: 4.6.0
+      sourceRef:
+        kind: HelmRepository
+        name: openebs-localpv
+  values:
+    analytics:
+      enabled: false
+    localpv:
+      basePath: /var/mnt/local-hostpath
+    hostpathClass:
+      enabled: true
+      name: openebs-hostpath
+      isDefaultClass: true
+      reclaimPolicy: Retain
+      basePath: /var/mnt/local-hostpath

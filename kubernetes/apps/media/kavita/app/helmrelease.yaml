@@ -1,0 +1,60 @@
+---
+# Kavita: reader for comics, manga and books (web + OPDS). Libraries: /comics, /manga (read-only).
+# UI: http://10.0.10.215:5000 - first account created becomes the admin.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kavita
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: kavita
+  interval: 1h
+  values:
+    controllers:
+      kavita:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/jvmilazz0/kavita
+              tag: 0.9.1
+            env:
+              TZ: America/New_York
+            resources:
+              requests:
+                cpu: 20m
+                memory: 576Mi # actual use ~419Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 1Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 5000
+    persistence:
+      config:
+        existingClaim: kavita
+        globalMounts:
+          - path: /kavita/config
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /comics
+            subPath: comics
+            readOnly: true
+          - path: /manga
+            subPath: manga
+            readOnly: true
+          - path: /books
+            subPath: books
+            readOnly: true

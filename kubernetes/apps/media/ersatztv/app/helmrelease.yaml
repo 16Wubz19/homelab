@@ -1,0 +1,87 @@
+---
+# ErsatzTV: 24/7 "live TV" channels built from the media library (anime, cartoons, ...).
+# Jellyfin picks the channels up as an M3U tuner + XMLTV guide (Live TV), like the free channels.
+# No GPU in the cluster, so streams are transcoded on CPU, and only while someone is watching.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ersatztv
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: ersatztv
+  interval: 1h
+  values:
+    controllers:
+      ersatztv:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/ersatztv/legacy
+              tag: v26.14.0
+            env:
+              TZ: America/New_York
+            resources:
+              requests:
+                cpu: 500m
+                memory: 512Mi
+              limits:
+                memory: 10Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 8409
+    route:
+      app:
+        hostnames:
+          - "ersatztv.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 8409
+    persistence:
+      config:
+        existingClaim: ersatztv
+        globalMounts:
+          - path: /config
+      transcode:
+        type: emptyDir
+        globalMounts:
+          - path: /transcode
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /mnt/main/Media
+            readOnly: true
+      media2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /mnt/hdd/Media
+            readOnly: true
+      # Same share again under a different path, only for the "Anime Movies" library (9). ErsatzTV refuses
+      # a file whose path is inside another library's path, and the "Anime" library (8) covers /mnt/main/Media/anime,
+      # where the anime movie folders also live. Different path prefix = no overlap.
+      media-movies:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /media-movies
+            readOnly: true

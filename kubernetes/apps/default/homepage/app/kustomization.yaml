@@ -1,0 +1,51 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./secret.sops.yaml
+  - ./ocirepository.yaml
+  - ./helmrelease.yaml
+configMapGenerator:
+  - name: homepage-config
+    files:
+      - ./resources/services.yaml
+      - ./resources/settings.yaml
+      - ./resources/bookmarks.yaml
+      - ./resources/widgets.yaml
+      - ./resources/docker.yaml
+      - ./resources/kubernetes.yaml
+      - ./resources/custom.css
+      - ./resources/custom.js
+  - name: homepage-images
+    files:
+      - ./resources/background.jpg
+  - name: homepage-logos
+    files:
+      - ./resources/logos/WA.svg
+      - ./resources/logos/WB.svg
+      - ./resources/logos/WC.svg
+      - ./resources/logos/WD.svg
+      - ./resources/logos/WE.svg
+      - ./resources/logos/WF.svg
+      - ./resources/logos/WG.svg
+      - ./resources/logos/WH.svg
+      - ./resources/logos/WI.svg
+      - ./resources/logos/WJ.svg
+      - ./resources/logos/WK.svg
+      - ./resources/logos/WL.svg
+      - ./resources/logos/WM.svg
+      - ./resources/logos/WN.svg
+      - ./resources/logos/WO.svg
+      - ./resources/logos/WP.svg
+      - ./resources/logos/WQ.svg
+      - ./resources/logos/WR.svg
+      - ./resources/logos/WS.svg
+      - ./resources/logos/WT.svg
+      - ./resources/logos/WU.svg
+      - ./resources/logos/WV.svg
+      - ./resources/logos/WW.svg
+      - ./resources/logos/WX.svg
+      - ./resources/logos/WY.svg
+      - ./resources/logos/WZ.svg
+generatorOptions:
+  disableNameSuffixHash: true

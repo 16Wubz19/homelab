@@ -1,0 +1,14 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./ocirepository.yaml
+  - ./secret.sops.yaml
+  - ./helmrelease.yaml
+configMapGenerator:
+  - name: silo-pictures-code
+    files:
+      - ./resources/server.py
+      - ./resources/index.html
+generatorOptions:
+  disableNameSuffixHash: true

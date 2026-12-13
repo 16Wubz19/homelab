@@ -1,0 +1,15 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: radarr-media-links
+data:
+  10-media-links: |
+    #!/bin/bash
+    # LinuxServer custom init (runs as root before radarr starts): recreate the media paths as
+    # symlinks into the single NFS mounts so imports can hardlink instead of copying.
+    [ -L /movies ] || rmdir /movies 2>/dev/null; ln -sfn /data/main/movies /movies
+    [ -L /anime ] || rmdir /anime 2>/dev/null; ln -sfn /data/main/anime /anime
+    [ -L /downloads ] || rmdir /downloads 2>/dev/null; ln -sfn /data/main/downloads /downloads
+    [ -L /movies2 ] || rmdir /movies2 2>/dev/null; ln -sfn /data/hdd/movies /movies2
+    [ -L /downloads2 ] || rmdir /downloads2 2>/dev/null; ln -sfn /data/hdd/downloads /downloads2

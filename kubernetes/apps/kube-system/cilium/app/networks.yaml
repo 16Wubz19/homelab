@@ -1,0 +1,26 @@
+---
+apiVersion: cilium.io/v2alpha1
+kind: CiliumLoadBalancerIPPool
+metadata:
+  name: pool
+spec:
+  allowFirstLastIPs: "No"
+  # Only the range excluded from the router's DHCP pool and reserved for the cluster.
+  # Router (Cisco): ip dhcp excluded-address covers .211-.220 and, since 2026-11-28, .221-.230.
+  blocks:
+    - start: "10.0.10.211"
+      stop: "10.0.10.230"
+---
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: l2-policy
+spec:
+  loadBalancerIPs: true
+  # NOTE: interfaces might need to be set if you have more than one active NIC on your hosts
+  # interfaces:
+  #   - ^eno[0-9]+
+  #   - ^eth[0-9]+
+  nodeSelector:
+    matchLabels:
+      kubernetes.io/os: linux

@@ -1,0 +1,59 @@
+---
+# Taggarr: scans each show's audio tracks and tags the series in Sonarr:
+#   dub = has English, semi-dub = some episodes missing English, wrong-dub = unexpected language (e.g. French only).
+# Anime only: Taggarr needs a tvshow.nfo per show, which only the anime folders have (regular TV is English originals anyway).
+# It writes taggarr.json at the anime root and adds its tag to each show's tvshow.nfo; video files are never modified.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: taggarr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: taggarr
+  interval: 1h
+  values:
+    defaultPodOptions:
+      automountServiceAccountToken: false
+    controllers:
+      taggarr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          anime:
+            image:
+              repository: docker.io/basshous3/taggarr
+              tag: 0.6.2b@sha256:f7a7ea4c2fbfcf9b324ee71b71436825b2d9c7f7ffb357314deb192adfa08fdd
+            env:
+              SONARR_URL: http://sonarr.media.svc.cluster.local:8989
+              ROOT_TV_PATH: /tv
+              TARGET_LANGUAGES: en
+              RUN_INTERVAL_SECONDS: "21600"
+              START_RUNNING: "true"
+              QUICK_MODE: "false"
+              WRITE_MODE: "0"
+              ADD_TAG_TO_GENRE: "false"
+              LOG_PATH: /logs
+            envFrom:
+              - secretRef:
+                  name: taggarr
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 512Mi
+    persistence:
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        advancedMounts:
+          taggarr:
+            anime:
+              - path: /tv
+                subPath: anime
+      logs:
+        type: emptyDir
+        globalMounts:
+          - path: /logs

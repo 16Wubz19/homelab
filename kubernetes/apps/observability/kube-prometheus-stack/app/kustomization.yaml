@@ -1,0 +1,11 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./ocirepository.yaml
+  - ./helmrelease.yaml
+  - ./scrapeconfig-dmz-edge.yaml
+  - ./scrapeconfig-dmz-snowflake.yaml
+  - ./scrapeconfig-homelab.yaml
+  - ./scrapeconfig-crowdsec.yaml
+  - ./scrapeconfig-truenas.yaml

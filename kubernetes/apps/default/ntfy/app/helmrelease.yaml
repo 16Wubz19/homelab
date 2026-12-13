@@ -1,0 +1,65 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ntfy
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: ntfy
+  interval: 1h
+  values:
+    controllers:
+      ntfy:
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: binwiederhier/ntfy
+              tag: latest@sha256:6ef4b819f722fccdc036af611c4774cfdc2de821ab74fdd48bbf4c9d6f8973da
+            args: ["serve"]
+            env:
+              TZ: America/New_York
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi # actual use ~32Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 256Mi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.217
+        loadBalancerSourceRanges:
+          - 10.0.10.204/32
+        ports:
+          http:
+            port: 80
+    route:
+      app:
+        hostnames:
+          - "ntfy.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 80
+    persistence:
+      config:
+        type: configMap
+        name: ntfy-config
+        globalMounts:
+          - path: /etc/ntfy/server.yml
+            subPath: server.yml
+            readOnly: true
+      cache:
+        existingClaim: ntfy
+        globalMounts:
+          - path: /var/cache/ntfy

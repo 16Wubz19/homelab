@@ -1,0 +1,11 @@
+[Unit]
+Description=Game process status endpoint for Uptime Kuma
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /srv/games/bin/game-status.py
+DynamicUser=yes
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

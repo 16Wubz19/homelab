@@ -1,0 +1,59 @@
+---
+# Audiobookshelf: audiobooks + podcasts with phone apps that keep your place. Libraries /audiobooks, /podcasts
+# (NAS main/Media). First visit creates the root account. Added 2026-11-29.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: audiobookshelf
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: audiobookshelf
+  interval: 1h
+  values:
+    controllers:
+      audiobookshelf:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/advplyr/audiobookshelf
+              tag: 2.38.0
+            env:
+              TZ: America/New_York
+            resources:
+              requests:
+                cpu: 10m
+                memory: 192Mi
+              limits:
+                memory: 1Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 13380
+            targetPort: 80
+    persistence:
+      config:
+        existingClaim: audiobookshelf-config
+        globalMounts:
+          - path: /config
+      metadata:
+        existingClaim: audiobookshelf-metadata
+        globalMounts:
+          - path: /metadata
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /audiobooks
+            subPath: audiobooks
+          - path: /podcasts
+            subPath: podcasts

@@ -1,0 +1,343 @@
+# Homelab dashboard (YAML mode). Managed in home-ops, mounted read-only at /config/dashboards/homelab.yaml.
+title: Homelab
+views:
+  - title: Homelab
+    path: homelab
+    icon: mdi:server
+    cards:
+      - type: horizontal-stack
+        cards:
+          - type: gauge
+            entity: sensor.nas_main_free
+            name: Main free
+            min: 0
+            max: 1000
+            severity: { red: 0, yellow: 150, green: 300 }
+          - type: gauge
+            entity: sensor.nas_media2_free
+            name: Media2 free
+            min: 0
+            max: 1000
+            severity: { red: 0, yellow: 150, green: 300 }
+      - type: horizontal-stack
+        cards:
+          - {
+              type: button,
+              name: "Voice: Amy",
+              icon: mdi:account-voice,
+              tap_action:
+                {
+                  action: perform-action,
+                  perform_action: script.announce_test,
+                  data: { voice: en_US-amy-medium },
+                },
+            }
+          - {
+              type: button,
+              name: "Voice: Ryan",
+              icon: mdi:account-voice,
+              tap_action:
+                {
+                  action: perform-action,
+                  perform_action: script.announce_test,
+                  data: { voice: en_US-ryan-high },
+                },
+            }
+          - {
+              type: button,
+              name: "Voice: Jenny (UK)",
+              icon: mdi:account-voice,
+              tap_action:
+                {
+                  action: perform-action,
+                  perform_action: script.announce_test,
+                  data: { voice: en_GB-jenny_dioco-medium },
+                },
+            }
+          - {
+              type: button,
+              name: "Voice: Lessac (old)",
+              icon: mdi:account-voice,
+              tap_action:
+                {
+                  action: perform-action,
+                  perform_action: script.announce_test,
+                  data: { voice: en_US-lessac-high },
+                },
+            }
+      - type: entities
+        title: Health
+        entities:
+          - entity: binary_sensor.internet
+            name: Internet
+          - entity: sensor.u7_lite_state
+            name: Wi-Fi AP
+          - entity: sensor.usw_pro_xg_8_poe_state
+            name: Switch
+          - entity: person.wubz
+            name: Cole
+          - entity: binary_sensor.nas_pools_healthy
+            name: NAS pool problem
+          - entity: sensor.homelab_alerts_firing
+            name: Alerts firing (Grafana)
+      - type: entities
+        title: NAS hardware
+        entities:
+          - entity: binary_sensor.nas_hardware_problem
+            name: Fan / PSU / sensor problem
+          - entity: sensor.nas_cpu_busy
+            name: CPU busy
+          - entity: sensor.nas_load
+            name: Load (64 threads)
+          - entity: sensor.nas_cpu_temperature
+            name: Hottest CPU
+          - entity: sensor.nas_memory_free
+            name: Memory free
+          - entity: sensor.nas_zfs_cache
+            name: ZFS cache
+          - entity: sensor.nas_network_in
+            name: Network in (1G link)
+          - entity: sensor.nas_network_out
+            name: Network out (1G link)
+          - entity: sensor.nas_uptime
+            name: Uptime
+      - type: horizontal-stack
+        cards:
+          - {
+              type: button,
+              entity: script.goodnight,
+              name: Goodnight,
+              tap_action: { action: toggle },
+            }
+          - { type: button, entity: script.movie_time, name: Movie, tap_action: { action: toggle } }
+          - { type: button, entity: script.xbox_mode, name: Xbox, tap_action: { action: toggle } }
+          - {
+              type: button,
+              entity: script.playstation_mode,
+              name: PlayStation,
+              tap_action: { action: toggle },
+            }
+      - type: entities
+        title: Home
+        entities:
+          - entity: switch.desktop
+            name: Desktop (on = wake it up)
+          - entity: media_player.bedroom_coles_surround_sound
+            name: Receiver (follows the Apple TV, off at 2 AM)
+          - entity: media_player.bedroom_bedroom_tv
+            name: Vizio TV
+          - entity: media_player.coles_room_apple_tv_coles_room_apple_tv
+            name: Apple TV
+          - entity: media_player.bedroom_homepod
+            name: HomePod mini
+          - entity: binary_sensor.bedroom_xinfinity1619_in_game
+            name: Xbox in game
+          - entity: sensor.bedroom_xinfinity1619_now_playing
+            name: Xbox playing
+      - type: entities
+        title: 3D printer
+        entities:
+          - entity: sensor.x2d_20p6aj642801864_print_status
+            name: Status
+          - entity: sensor.x2d_20p6aj642801864_task_name
+            name: Printing
+          - entity: sensor.x2d_20p6aj642801864_print_progress
+            name: Progress
+          - entity: sensor.x2d_20p6aj642801864_remaining_time
+            name: Time left
+          - entity: sensor.x2d_20p6aj642801864_nozzle_temperature
+            name: Nozzle
+          - entity: sensor.x2d_20p6aj642801864_bed_temperature
+            name: Bed
+          - entity: light.x2d_20p6aj642801864_chamber_light
+            name: Chamber light
+          - entity: input_boolean.printer_auto_pause
+            name: Auto-pause on errors
+          - entity: select.x2d_20p6aj642801864_printing_speed
+            name: Speed
+          - entity: fan.x2d_20p6aj642801864_part_fan
+            name: Part fan
+          - entity: fan.x2d_20p6aj642801864_exhaust_fan
+            name: Exhaust fan
+      - type: horizontal-stack
+        cards:
+          - {
+              type: button,
+              entity: button.x2d_20p6aj642801864_pause,
+              name: Pause,
+              icon: mdi:pause,
+              tap_action: { action: toggle, confirmation: { text: "Pause the print?" } },
+            }
+          - {
+              type: button,
+              entity: button.x2d_20p6aj642801864_resume,
+              name: Resume,
+              icon: mdi:play,
+              tap_action: { action: toggle },
+            }
+          - {
+              type: button,
+              entity: button.x2d_20p6aj642801864_stop,
+              name: Stop,
+              icon: mdi:stop,
+              tap_action:
+                {
+                  action: toggle,
+                  confirmation: { text: "STOP the print? This cannot be undone." },
+                },
+            }
+      - type: picture-entity
+        entity: camera.x2d_20p6aj642801864_camera
+        name: Printer camera
+        camera_view: live
+      - type: entities
+        title: Watching now
+        entities:
+          - entity: sensor.jellyfin_watching
+            name: People watching
+          - entity: sensor.jellyfin_now_playing
+            name: What
+      - type: entities
+        title: Downloads
+        entities:
+          - entity: sensor.usenet_status
+            name: SABnzbd
+          - entity: sensor.usenet_download_speed
+            name: Usenet speed
+          - entity: sensor.usenet_queue
+            name: Usenet left
+          - entity: sensor.usenet_jobs
+            name: Usenet jobs
+          - entity: sensor.torrent_download_speed
+            name: Torrent speed
+      - type: history-graph
+        title: Free space (7 days)
+        hours_to_show: 168
+        entities:
+          - entity: sensor.nas_main_free
+            name: Main
+          - entity: sensor.nas_media2_free
+            name: Media2
+      - type: history-graph
+        title: Download speed (24 h)
+        hours_to_show: 24
+        entities:
+          - entity: sensor.usenet_download_speed
+            name: Usenet
+          - entity: sensor.torrent_download_speed
+            name: Torrent
+
+  # Wall screen on the Raspberry Pi (10.0.10.140, kiosk.service) opens this view.
+  - title: Downloads
+    path: downloads
+    icon: mdi:download
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Speed
+          - type: gauge
+            entity: sensor.usenet_download_speed
+            name: Usenet
+            min: 0
+            max: 120
+            grid_options: { columns: 6 }
+          - type: gauge
+            entity: sensor.torrent_download_speed
+            name: Torrents
+            min: 0
+            max: 120
+            grid_options: { columns: 6 }
+          - type: tile
+            entity: sensor.usenet_status
+            name: SABnzbd
+            grid_options: { columns: 6 }
+          - type: tile
+            entity: sensor.usenet_jobs
+            name: Jobs in queue
+            grid_options: { columns: 6 }
+          - type: tile
+            entity: sensor.usenet_queue
+            name: Left to download
+            grid_options: { columns: 6 }
+          - type: tile
+            entity: sensor.nas_main_free
+            name: Main free
+            grid_options: { columns: 6 }
+          - type: tile
+            entity: sensor.nas_media2_free
+            name: Media2 free
+            grid_options: { columns: 6 }
+          - type: heading
+            heading: Library
+          - type: tile
+            entity: sensor.jellyfin_movies
+            name: Movies
+            grid_options: { columns: 6 }
+          - type: tile
+            entity: sensor.jellyfin_shows
+            name: Shows
+            grid_options: { columns: 6 }
+          - type: tile
+            entity: sensor.jellyfin_episodes
+            name: Episodes
+            grid_options: { columns: 6 }
+          - type: tile
+            entity: sensor.jellyfin_streams
+            name: Streaming now
+            grid_options: { columns: 6 }
+          - type: heading
+            heading: Minecraft
+          - type: tile
+            entity: binary_sensor.minecraft_status
+            name: Server
+            grid_options: { columns: 6 }
+          - type: tile
+            entity: sensor.minecraft_players_online
+            name: Players online
+            grid_options: { columns: 6 }
+          - type: markdown
+            grid_options: { columns: full }
+            content: |
+              {% set p = state_attr('sensor.minecraft_players_online', 'players_list') or [] %}
+              {% if is_state('binary_sensor.minecraft_status', 'off') %}**Server is down.**{% elif p %}Playing: **{{ p | join(', ') }}**{% else %}Nobody is online.{% endif %}
+              <br><small>{{ states('sensor.minecraft_version') }} · {{ states('sensor.minecraft_latency') | float(0) | round(0) | int }} ms</small>
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: Streams
+          - type: markdown
+            grid_options: { columns: full }
+            content: |
+              {% set st = state_attr('sensor.jellyfin_streams', 'streams') or [] %}
+              {% if not st %}Nobody is watching right now.{% else %}
+              | Who | Watching | Progress | Device | |
+              |---|---|---|---|---|
+              {% for s in st %}| **{{ s.user }}** | {{ s.title }} | {{ ('█' * (s.pct // 10)) ~ ('░' * (10 - s.pct // 10)) }} {{ s.pct }}% | {{ s.device }} | {{ 'Paused' if s.paused else s.method }} |
+              {% endfor %}{% endif %}
+          - type: heading
+            heading: Queue
+          - type: markdown
+            grid_options: { columns: full }
+            content: |
+              {% set q = state_attr('sensor.usenet_downloading_now', 'slots') or [] %}
+              {% if not q %}Nothing in the queue.{% else %}
+              {% if is_state('sensor.usenet_status', 'Paused') %}**Paused** (low disk space or by hand), {{ states('sensor.usenet_jobs') }} jobs waiting.
+
+              {% endif %}
+              | | Name | Done | Left | Time left |
+              |---|---|---|---|---|
+              {% for s in q %}| {{ loop.index }} | {{ s.filename[:70] }} | {{ ('█' * ((s.percentage | int(0)) // 10)) ~ ('░' * (10 - (s.percentage | int(0)) // 10)) }} {{ s.percentage }}% | {{ s.sizeleft }} | {{ s.timeleft if s.status == 'Downloading' else s.status }} |
+              {% endfor %}{% endif %}
+          - type: history-graph
+            title: Download speed (24 h)
+            hours_to_show: 24
+            grid_options: { columns: full }
+            entities:
+              - entity: sensor.usenet_download_speed
+                name: Usenet
+              - entity: sensor.torrent_download_speed
+                name: Torrents

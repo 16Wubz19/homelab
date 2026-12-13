@@ -1,0 +1,34 @@
+---
+# Links worth having one click away. Friends/family links first.
+- Share with friends:
+    - Join (invite page):
+        - abbr: JN
+          href: https://join.example.com
+    - Watch:
+        - abbr: JF
+          href: https://jellyfin.example.com
+    - Read:
+        - abbr: RD
+          href: https://read.example.com
+    - Status:
+        - abbr: ST
+          href: https://status.example.com
+
+- Homelab:
+    - home-ops repo:
+        - abbr: GH
+          href: https://github.com/16Wubz19/home-ops
+    - Renovate PRs:
+        - abbr: RN
+          href: https://github.com/16Wubz19/home-ops/pulls
+    - Cloudflare:
+        - abbr: CF
+          href: https://dash.cloudflare.com/
+
+- Usenet:
+    - Newshosting:
+        - abbr: NH
+          href: https://controlpanel.newshosting.com/
+    - Nzb.life:
+        - abbr: NL
+          href: https://nzb.life/

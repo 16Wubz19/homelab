@@ -1,0 +1,84 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: radarr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: radarr
+  interval: 1h
+  values:
+    controllers:
+      radarr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: lscr.io/linuxserver/radarr
+              tag: latest@sha256:044788f5508b7f67a3e0368cdd142c77c4d4cd5aec2efaba53e1a68b6b6231e7
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+              # login is Authentik (forward auth on radarr.example.com); LAN/in-cluster API calls need no login
+              RADARR__AUTH__METHOD: External
+              RADARR__AUTH__REQUIRED: DisabledForLocalAddresses
+            resources:
+              requests:
+                cpu: 20m
+                memory: 384Mi # actual use ~260Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 2Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.204/32
+        ports:
+          http:
+            port: 7878
+    route:
+      app:
+        hostnames:
+          - "radarr.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 7878
+    persistence:
+      config:
+        existingClaim: radarr
+        globalMounts:
+          - path: /config
+      # Each NAS share is mounted ONCE (/data/main, /data/hdd) and the paths the app uses
+      # (/tv, /anime, /downloads...) are symlinks into it, created at container start by
+      # /custom-cont-init.d. Separate subPath mounts made every import a full copy (no
+      # hardlinks across mount points): 1.3 TB of duplicates on main by 2026-10-05.
+      main:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /data/main
+      hdd:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /data/hdd
+      media-links:
+        type: configMap
+        name: radarr-media-links
+        defaultMode: 0755
+        globalMounts:
+          - path: /custom-cont-init.d
+            readOnly: true

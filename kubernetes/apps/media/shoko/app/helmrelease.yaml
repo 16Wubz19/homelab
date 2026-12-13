@@ -1,0 +1,132 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: shoko
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: shoko
+  interval: 1h
+  values:
+    controllers:
+      shoko:
+        replicas: 1
+        strategy: Recreate
+        pod:
+          # All DNS goes through gluetun's resolver, i.e. through the VPN
+          dnsPolicy: None
+          dnsConfig:
+            nameservers:
+              - 127.0.0.1
+        initContainers:
+          # Pod-local sysctl WireGuard needs; /proc/sys is read-only for gluetun itself
+          sysctls:
+            image:
+              repository: docker.io/library/busybox
+              tag: "1.38"
+            command: ["sh", "-c", "sysctl -w net.ipv4.conf.all.src_valid_mark=1"]
+            securityContext:
+              privileged: true
+          gluetun:
+            # Native sidecar; the account's only Proton connection (AniDB via VPN)
+            dependsOn: sysctls
+            restartPolicy: Always
+            image:
+              repository: qmcgaw/gluetun
+              tag: latest@sha256:cbafe0945d0fe5a3c55ca64d43a85c5db270458f4c645ee65797b527f6f57a64
+            env:
+              TZ: America/New_York
+              VPN_SERVICE_PROVIDER: custom
+              VPN_TYPE: wireguard
+              VPN_ENDPOINT_IP: 149.22.80.119
+              VPN_ENDPOINT_PORT: "51820"
+              DNS_ADDRESS: 10.2.0.1
+              # Kill switch stays on; only allow inbound to shoko's WebUI/API
+              FIREWALL_INPUT_PORTS: "8111"
+              WIREGUARD_PERSISTENT_KEEPALIVE_INTERVAL: 25s
+              WIREGUARD_MTU: "1320"
+            envFrom:
+              - secretRef:
+                  name: shoko-vpn
+            securityContext:
+              capabilities:
+                add:
+                  - NET_ADMIN
+            resources:
+              requests:
+                cpu: 10m
+              limits:
+                memory: 256Mi
+        containers:
+          app:
+            image:
+              repository: ghcr.io/shokoanime/server
+              tag: latest@sha256:b841f8249c9edfba102e4072e2b2a3eae4179e5dd553f29e11b9898a44f1e836
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+            resources:
+              requests:
+                cpu: 50m
+                memory: 3008Mi # actual use ~2272Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 3Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.204/32
+        ports:
+          http:
+            port: 8111
+    route:
+      app:
+        hostnames:
+          - "shoko.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 8111
+    persistence:
+      config:
+        existingClaim: shoko
+        advancedMounts:
+          shoko:
+            app:
+              - path: /home/shoko/.shoko
+      tun:
+        type: hostPath
+        hostPath: /dev/net/tun
+        hostPathType: CharDevice
+        advancedMounts:
+          shoko:
+            gluetun:
+              - path: /dev/net/tun
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        advancedMounts:
+          shoko:
+            app:
+              - path: /anime
+                subPath: anime
+      media2:
+        # anime overflow on the hdd pool (Sonarr root /anime2, added 2026-12-11); Shoko import folder "Anime (hdd)"
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        advancedMounts:
+          shoko:
+            app:
+              - path: /anime2
+                subPath: anime

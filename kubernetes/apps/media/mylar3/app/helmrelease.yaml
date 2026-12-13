@@ -1,0 +1,57 @@
+---
+# Mylar3: Sonarr-style automation for comics (ComicVine metadata; indexers synced from Prowlarr;
+# downloads via SABnzbd / qBittorrent). Library: /comics = /mnt/main/Media/comics. UI: http://10.0.10.215:8090
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mylar3
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: mylar3
+  interval: 1h
+  values:
+    controllers:
+      mylar3:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/linuxserver/mylar3
+              tag: 0.11.0
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+            resources:
+              requests:
+                cpu: 20m
+                memory: 512Mi # actual use ~371Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 512Mi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 8090
+    persistence:
+      config:
+        existingClaim: mylar3
+        globalMounts:
+          - path: /config
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /comics
+            subPath: comics
+          - path: /downloads
+            subPath: downloads

@@ -1,0 +1,86 @@
+# Public game servers (LinuxGSM). Host networking: each server binds its own ports (see README / ufw).
+# mem_limit = hard cap so one game cannot starve the rest.
+x-lgsm: &lgsm
+  network_mode: host
+  restart: unless-stopped
+  stop_grace_period: 2m
+  environment:
+    - TZ=America/New_York
+    - UPDATE_CHECK=60 # LinuxGSM: hourly update check, restarts only if an update is out
+  logging:
+    driver: json-file
+    options: { max-size: "20m", max-file: "3" }
+services:
+  rust:
+    {
+      <<: *lgsm,
+      image: gameservermanagers/gameserver:rust,
+      container_name: rust,
+      mem_limit: 11g,
+      volumes: ["./rust:/data"],
+    }
+  palworld:
+    {
+      <<: *lgsm,
+      image: gameservermanagers/gameserver:pw,
+      container_name: palworld,
+      mem_limit: 10g,
+      volumes: ["./palworld:/data"],
+    }
+  valheim:
+    {
+      <<: *lgsm,
+      profiles: ["moved-to-pufferpanel"],
+      image: gameservermanagers/gameserver:vh,
+      container_name: valheim,
+      mem_limit: 4g,
+      volumes: ["./valheim:/data"],
+    }
+  sdtd:
+    {
+      <<: *lgsm,
+      image: gameservermanagers/gameserver:sdtd,
+      container_name: sdtd,
+      mem_limit: 9g,
+      volumes: ["./sdtd:/data"],
+    }
+  zomboid:
+    {
+      <<: *lgsm,
+      image: gameservermanagers/gameserver:pz,
+      container_name: zomboid,
+      mem_limit: 7g,
+      volumes: ["./zomboid:/data"],
+    }
+  reforger:
+    {
+      <<: *lgsm,
+      image: gameservermanagers/gameserver:armar,
+      container_name: reforger,
+      mem_limit: 7g,
+      volumes: ["./reforger:/data"],
+    }
+  unturned:
+    {
+      <<: *lgsm,
+      image: gameservermanagers/gameserver:unt,
+      container_name: unturned,
+      mem_limit: 3g,
+      volumes: ["./unturned:/data"],
+    }
+  gmod:
+    {
+      <<: *lgsm,
+      image: gameservermanagers/gameserver:gmod,
+      container_name: gmod,
+      mem_limit: 3g,
+      volumes: ["./gmod:/data"],
+    }
+  factorio:
+    {
+      <<: *lgsm,
+      image: gameservermanagers/gameserver:fctr,
+      container_name: factorio,
+      mem_limit: 2g,
+      volumes: ["./factorio:/data"],
+    }

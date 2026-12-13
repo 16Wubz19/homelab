@@ -1,0 +1,13 @@
+---
+# DMZ edge VM (Caddy + CrowdSec, 10.0.50.10): exporter ~/edge/edge_exporter.py.
+# Pull-only — the router lets the LAN reach the DMZ, never the other way round.
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: dmz-edge
+spec:
+  scrapeInterval: 30s
+  staticConfigs:
+    - targets: ["10.0.50.10:9101"]
+      labels:
+        job: dmz-edge

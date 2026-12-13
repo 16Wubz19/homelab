@@ -1,0 +1,131 @@
+---
+# RomM: retro game library (scans /romm/library/roms/<platform>, plays many systems in the browser).
+# Files on the NAS: main/Media/roms/library. New games come from rom_fetch.py (saltbox cron, wanted list
+# ~/downloadbox/config/romm/wanted.txt -> Prowlarr search -> SABnzbd/qBittorrent category "roms" -> library).
+# Metadata without accounts: Hasheous + LaunchBox + PlayMatch. First visit = setup wizard (admin account).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: romm
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: romm
+  interval: 1h
+  values:
+    controllers:
+      mariadb:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/library/mariadb
+              tag: "11.8"
+            env:
+              MARIADB_DATABASE: romm
+              MARIADB_USER: romm
+              MARIADB_PASSWORD:
+                valueFrom:
+                  secretKeyRef: { name: romm, key: DB_PASSWD }
+              MARIADB_ROOT_PASSWORD:
+                valueFrom:
+                  secretKeyRef: { name: romm, key: MARIADB_ROOT_PASSWORD }
+            probes:
+              liveness: &dbprobe
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["healthcheck.sh", "--connect", "--innodb_initialized"]
+                  periodSeconds: 15
+                  failureThreshold: 6
+              readiness: *dbprobe
+            resources:
+              requests:
+                cpu: 10m
+                memory: 192Mi
+              limits:
+                memory: 768Mi
+      romm:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/rommapp/romm
+              tag: 5.4.1
+            env:
+              TZ: America/New_York
+              DB_HOST: romm-mariadb
+              DB_NAME: romm
+              DB_USER: romm
+              ENABLE_RESCAN_ON_FILESYSTEM_CHANGE: "true"
+              RESCAN_ON_FILESYSTEM_CHANGE_DELAY: "5"
+              ENABLE_SCHEDULED_RESCAN: "true"
+              SCHEDULED_RESCAN_CRON: "0 3 * * *"
+              HASHEOUS_API_ENABLED: "true"
+              LAUNCHBOX_API_ENABLED: "true"
+              PLAYMATCH_API_ENABLED: "true"
+              # sign-in only through Authentik (blueprint app "romm-oidc", owner only); matches the RomM user by email
+              OIDC_ENABLED: "true"
+              OIDC_PROVIDER: authentik
+              OIDC_CLIENT_ID: romm
+              OIDC_REDIRECT_URI: https://romm.${SECRET_DOMAIN}/api/oauth/openid
+              OIDC_SERVER_APPLICATION_URL: https://auth.${SECRET_DOMAIN}/application/o/romm-oidc/
+              DISABLE_USERPASS_LOGIN: "true"
+            envFrom:
+              - secretRef:
+                  name: romm
+            resources:
+              requests:
+                cpu: 20m
+                memory: 384Mi
+              limits:
+                memory: 2Gi
+    service:
+      mariadb:
+        controller: mariadb
+        ports:
+          mysql:
+            port: 3306
+      app:
+        controller: romm
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 8095
+            targetPort: 8080
+    persistence:
+      db:
+        existingClaim: romm-db
+        advancedMounts:
+          mariadb:
+            app:
+              - path: /var/lib/mysql
+      resources:
+        existingClaim: romm-resources
+        advancedMounts:
+          romm:
+            app:
+              - path: /romm/resources
+      config:
+        existingClaim: romm-config
+        advancedMounts:
+          romm:
+            app:
+              - path: /romm/config
+      library:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        advancedMounts:
+          romm:
+            app:
+              - path: /romm/library
+                subPath: roms/library
+              - path: /romm/assets
+                subPath: roms/assets

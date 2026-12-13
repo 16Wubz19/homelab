@@ -1,0 +1,22 @@
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: cloudflare-tunnel
+spec:
+  endpoints:
+    - dnsName: "external.${SECRET_DOMAIN}"
+      recordType: CNAME
+      targets: ["02c9bdbe-9a02-46dd-8c70-97e361855bd4.cfargotunnel.com"]
+    # public read-only Uptime Kuma status page (saltbox nginx allow-lists the status-page paths only)
+    - dnsName: "status.${SECRET_DOMAIN}"
+      recordType: CNAME
+      targets: ["02c9bdbe-9a02-46dd-8c70-97e361855bd4.cfargotunnel.com"]
+    # Wizarr invite/sign-up page (saltbox nginx -> envoy-internal)
+    - dnsName: "join.${SECRET_DOMAIN}"
+      recordType: CNAME
+      targets: ["02c9bdbe-9a02-46dd-8c70-97e361855bd4.cfargotunnel.com"]
+    # Kavita reader for invited users (saltbox nginx -> 10.0.10.215:5000; Kavita has its own login)
+    - dnsName: "read.${SECRET_DOMAIN}"
+      recordType: CNAME
+      targets: ["02c9bdbe-9a02-46dd-8c70-97e361855bd4.cfargotunnel.com"]

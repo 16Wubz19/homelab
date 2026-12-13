@@ -1,0 +1,46 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: recyclarr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: recyclarr
+  interval: 1h
+  values:
+    controllers:
+      recyclarr:
+        replicas: 1
+        strategy: Recreate
+        pod:
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+        containers:
+          app:
+            image:
+              repository: ghcr.io/recyclarr/recyclarr
+              tag: 7@sha256:2550848d43a453f2c6adf3582f2198ac719f76670691d76de0819053103ef2fb
+            probes:
+              liveness:
+                enabled: false
+              readiness:
+                enabled: false
+              startup:
+                enabled: false
+            env:
+              TZ: America/New_York
+              CRON_SCHEDULE: "@daily"
+            resources:
+              requests:
+                cpu: 20m
+                memory: 64Mi # actual use ~31Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 2Gi
+    persistence:
+      config:
+        existingClaim: recyclarr
+        globalMounts:
+          - path: /config

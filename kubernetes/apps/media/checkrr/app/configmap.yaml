@@ -1,0 +1,37 @@
+---
+# Report-only: no arr sections, so checkrr never deletes or re-requests anything.
+# Bad files show in the web UI and in /config/badfiles.csv (weekly ntfy summary from saltbox).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: checkrr-config
+data:
+  checkrr.yaml: |
+    lang: "en-us"
+    checkrr:
+      checkpath:
+        - "/tv/"
+        - "/anime/"
+        - "/movies/"
+        - "/tv2/"
+        - "/movies2/"
+      database: /config/checkrr.db
+      debug: false
+      csvfile: /config/badfiles.csv
+      cron: "0 4 * * 0"
+      ignorehidden: true
+      requireaudio: true
+      ffprobe: true
+      ignorepaths:
+        - "/tv/_TO_DELETE"
+      ignoreexts: [.txt, .nfo, .nzb, .url, .jpg, .jpeg, .png, .webp, .srt, .ass, .ssa, .sub, .idx, .vtt, .sup, .xml, .db, .ini, .json, .bif, .trickplay]
+    logs:
+      stdout:
+        out: stdout
+        formatter: default
+    webserver:
+      port: 8585
+      tls: false
+      baseurl: "/"
+      trustedproxies:
+        - 127.0.0.1

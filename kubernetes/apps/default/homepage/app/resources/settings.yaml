@@ -1,0 +1,37 @@
+---
+title: Wubz Dashboard
+theme: dark
+color: slate
+headerStyle: clean
+target: _blank
+hideVersion: true
+statusStyle: dot
+quicklaunch:
+  searchDescriptions: true
+  hideInternetSearch: false
+
+# groups across the page: 4 columns on wide screens, Downloads gets a wider row
+layout:
+  Watch: { style: row, columns: 5 }
+  Read: { style: row, columns: 3 }
+  Photos & apps: { style: row, columns: 5 }
+  Downloads: { style: row, columns: 4 }
+  Servers: { style: row, columns: 5 }
+  Network: { style: row, columns: 4 }
+  Monitoring: { style: row, columns: 5 }
+  Share with friends: { style: row, columns: 4 }
+  Homelab: { style: row, columns: 3 }
+  Usenet: { style: row, columns: 2 }
+
+background:
+  image: /images/background.jpg
+  blur: sm
+  saturate: 50
+  brightness: 40
+  opacity: 60
+
+allowed:
+  - 10.0.10.204
+  - localhost
+  - 127.0.0.1
+favicon: /images/logos/WH.svg

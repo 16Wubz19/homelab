@@ -1,0 +1,5 @@
+# Public game servers in PufferPanel (see /srv/games/bin/games-maint.py). Times are America/New_York.
+CRON_TZ=America/New_York
+45 4 * * *    root /usr/bin/python3 /srv/games/bin/games-maint.py backup  >> /var/log/games-maint.log 2>&1
+0 5 * * *     root /usr/bin/python3 /srv/games/bin/games-maint.py nightly >> /var/log/games-maint.log 2>&1
+30 14 1-7 * * root /usr/bin/python3 /srv/games/bin/games-maint.py wipe    >> /var/log/games-maint.log 2>&1

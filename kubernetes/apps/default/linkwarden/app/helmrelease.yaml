@@ -1,0 +1,101 @@
+---
+# Linkwarden: save links/articles with a full copy (screenshot, PDF, readable text) so they never disappear.
+# First visit: register the first account (registration is turned off once you have yours). Added 2026-11-29.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: linkwarden
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: linkwarden
+  interval: 1h
+  values:
+    controllers:
+      postgres:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/library/postgres
+              tag: 16.16-alpine
+            env:
+              POSTGRES_USER: linkwarden
+              POSTGRES_DB: linkwarden
+              PGDATA: /var/lib/postgresql/data/pgdata
+            envFrom:
+              - secretRef:
+                  name: linkwarden
+            probes:
+              liveness: &pgprobe
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: ["pg_isready", "-U", "linkwarden", "-d", "linkwarden"]
+                  periodSeconds: 10
+                  failureThreshold: 6
+              readiness: *pgprobe
+            resources:
+              requests:
+                cpu: 10m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+      linkwarden:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/linkwarden/linkwarden
+              tag: v2.17.0
+            env:
+              NEXTAUTH_URL: https://links.${SECRET_DOMAIN}/api/v1/auth
+              NEXT_PUBLIC_DISABLE_REGISTRATION: "true" # owner account exists (2026-11-30)
+              STORAGE_FOLDER: data
+              # sign-in only through Authentik (blueprint app "linkwarden-oidc", owner only); linked by email
+              NEXT_PUBLIC_AUTHENTIK_ENABLED: "true"
+              AUTHENTIK_CUSTOM_NAME: example.com
+              AUTHENTIK_ISSUER: https://auth.${SECRET_DOMAIN}/application/o/linkwarden-oidc
+              AUTHENTIK_CLIENT_ID: linkwarden
+              NEXT_PUBLIC_CREDENTIALS_ENABLED: "false"
+              DISABLE_NEW_SSO_USERS: "true"
+            envFrom:
+              - secretRef:
+                  name: linkwarden
+            resources:
+              requests:
+                cpu: 20m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+    service:
+      postgres:
+        controller: postgres
+        ports:
+          postgres:
+            port: 5432
+      app:
+        controller: linkwarden
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.221
+          lbipam.cilium.io/sharing-key: home
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 3000
+    persistence:
+      pgdata:
+        existingClaim: linkwarden-postgres
+        advancedMounts:
+          postgres:
+            app:
+              - path: /var/lib/postgresql/data
+      data:
+        existingClaim: linkwarden-data
+        advancedMounts:
+          linkwarden:
+            app:
+              - path: /data/data

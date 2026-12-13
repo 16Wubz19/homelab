@@ -1,0 +1,46 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: librespeed
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: librespeed
+  interval: 1h
+  values:
+    controllers:
+      librespeed:
+        containers:
+          app:
+            image:
+              repository: ghcr.io/librespeed/speedtest
+              tag: latest@sha256:431062ce955c5e9b3eda5034ab09cce3daff7608c3bcfacdf17f49fa6f5f8cf0
+            env:
+              MODE: standalone
+              TELEMETRY: "false"
+              TITLE: Saltbox LAN Speed Test
+              WEBPORT: "8080"
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi # actual use ~41Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 256Mi
+    service:
+      app:
+        ports:
+          http:
+            port: 8080
+    route:
+      app:
+        hostnames:
+          - "librespeed.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 8080

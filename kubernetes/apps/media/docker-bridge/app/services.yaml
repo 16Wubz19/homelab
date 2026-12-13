@@ -1,0 +1,18 @@
+# Aliases so media apps can keep using the short Docker-era names
+# (http://ntfy/wubz, http://notify-processor:8400) for services in `default`.
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ntfy
+spec:
+  type: ExternalName
+  externalName: ntfy.default.svc.cluster.local
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notify-processor
+spec:
+  type: ExternalName
+  externalName: notify-processor.default.svc.cluster.local

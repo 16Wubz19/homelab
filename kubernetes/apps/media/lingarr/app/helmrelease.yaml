@@ -1,0 +1,73 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: lingarr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: lingarr
+  interval: 1h
+  values:
+    controllers:
+      lingarr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: lingarr/lingarr
+              tag: latest@sha256:12473f6f40beac1bb91ffadc7d8c7f1c2a0cd99ba336e4bf2c1dfa617c27a763
+            env:
+              TZ: America/New_York
+              APP_ENV: production
+              DB_CONNECTION: sqlite
+              LOG_LEVEL: warning
+            resources:
+              requests:
+                cpu: 20m
+                memory: 448Mi # actual use ~320Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 1Gi
+    service:
+      app:
+        ports:
+          http:
+            port: 8080
+    route:
+      app:
+        hostnames:
+          - "lingarr.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 8080
+    persistence:
+      config:
+        existingClaim: lingarr
+        globalMounts:
+          - path: /app/config
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /tv
+            subPath: tv
+          - path: /anime
+            subPath: anime
+          - path: /movies
+            subPath: movies
+      media2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /tv2
+            subPath: tv
+          - path: /movies2
+            subPath: movies

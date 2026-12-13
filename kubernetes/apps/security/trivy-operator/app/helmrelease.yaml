@@ -1,0 +1,61 @@
+---
+# Weekly CVE scan of every image running in the cluster (2026-11-28).
+# Results: `kubectl get vulnerabilityreports -A`, Prometheus metric trivy_image_vulnerabilities,
+# and the Sunday ntfy digest from saltbox/scripts/vuln_digest.py (which also scans saltbox's Docker images).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: trivy-operator
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: trivy-operator
+      version: 0.38.1
+      sourceRef:
+        kind: HelmRepository
+        name: aqua
+  install:
+    crds: CreateReplace
+  upgrade:
+    crds: CreateReplace
+  values:
+    operator:
+      scanJobsConcurrentLimit: 2 # one node: keep scans gentle
+      scannerReportTTL: 168h # rescan each image weekly
+      vulnerabilityScannerEnabled: true
+      vulnerabilityScannerScanOnlyCurrentRevisions: true
+      # only what we act on: image CVEs. Everything else off (CPU/RAM on a single node).
+      sbomGenerationEnabled: false
+      configAuditScannerEnabled: false
+      rbacAssessmentScannerEnabled: false
+      infraAssessmentScannerEnabled: false
+      clusterComplianceEnabled: false
+      exposedSecretScannerEnabled: false
+    trivyOperator:
+      # filesystem mode scans the image already on the node instead of downloading it again
+      # root WITH default capabilities (DAC override to read every file in the image) and a writable
+      # root fs (distroless images have no /tmp for Trivy's temp dir). Scan jobs are short-lived.
+      scanJobPodTemplateContainerSecurityContext:
+        allowPrivilegeEscalation: false
+        privileged: false
+        readOnlyRootFilesystem: false
+        runAsUser: 0
+    trivy:
+      command: filesystem
+      severity: HIGH,CRITICAL
+      ignoreUnfixed: true # only CVEs that already have a fixed version
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          memory: 1536Mi
+    resources:
+      requests:
+        cpu: 20m
+        memory: 128Mi
+      limits:
+        memory: 512Mi
+    serviceMonitor:
+      enabled: true

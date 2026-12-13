@@ -1,0 +1,61 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prowlarr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: prowlarr
+  interval: 1h
+  values:
+    controllers:
+      prowlarr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: lscr.io/linuxserver/prowlarr
+              tag: latest@sha256:2806c9b763810589c42157730d547c293639e55c7610e9f5069314854639ec48
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+              # login is Authentik (forward auth on prowlarr.example.com); LAN/in-cluster API calls need no login
+              PROWLARR__AUTH__METHOD: External
+              PROWLARR__AUTH__REQUIRED: DisabledForLocalAddresses
+            resources:
+              requests:
+                cpu: 20m
+                memory: 320Mi # actual use ~199Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 2Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.204/32
+        ports:
+          http:
+            port: 9696
+    route:
+      app:
+        hostnames:
+          - "prowlarr.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 9696
+    persistence:
+      config:
+        existingClaim: prowlarr
+        globalMounts:
+          - path: /config

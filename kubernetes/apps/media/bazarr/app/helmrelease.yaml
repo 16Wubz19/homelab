@@ -1,0 +1,80 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: bazarr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: bazarr
+  interval: 1h
+  values:
+    controllers:
+      bazarr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: lscr.io/linuxserver/bazarr
+              tag: latest@sha256:e0c5d45965242830c5eeddaafe9ae2b5e8ca3f6c01ecda9ee9364f550921dc50
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+            resources:
+              requests:
+                cpu: 20m
+                memory: 640Mi # actual use ~481Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 2Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.204/32
+        ports:
+          http:
+            port: 6767
+    route:
+      app:
+        hostnames:
+          - "bazarr.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 6767
+    persistence:
+      config:
+        existingClaim: bazarr
+        globalMounts:
+          - path: /config
+      media:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /movies
+            subPath: movies
+          - path: /anime
+            subPath: anime
+          - path: /tv
+            subPath: tv
+      media2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /movies2
+            subPath: movies
+          - path: /tv2
+            subPath: tv
+          - path: /anime2
+            subPath: anime

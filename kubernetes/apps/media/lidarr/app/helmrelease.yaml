@@ -1,0 +1,63 @@
+---
+# Lidarr: music like Sonarr/Radarr (Prowlarr indexers, SABnzbd first, qBittorrent fallback). Library /music
+# (NAS main/Media/music), streamed by Navidrome. Added 2026-11-29.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: lidarr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: lidarr
+  interval: 1h
+  values:
+    controllers:
+      lidarr:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: lscr.io/linuxserver/lidarr
+              tag: latest@sha256:c4285344c994b34e1ae7db8d57c1702dcfe88b8e10c98a0cdf0f74aba8b58b9c
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+              # login is Authentik (forward auth on lidarr.example.com); LAN/in-cluster API calls need no login
+              LIDARR__AUTH__METHOD: External
+              LIDARR__AUTH__REQUIRED: DisabledForLocalAddresses
+            resources:
+              requests:
+                cpu: 20m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 8686
+    persistence:
+      config:
+        existingClaim: lidarr
+        globalMounts:
+          - path: /config
+      main:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /data/main
+      media-links:
+        type: configMap
+        name: lidarr-media-links
+        defaultMode: 0755
+        globalMounts:
+          - path: /custom-cont-init.d
+            readOnly: true

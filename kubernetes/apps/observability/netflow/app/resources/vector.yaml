@@ -1,0 +1,67 @@
+# NetFlow pipeline: router --UDP 2055--> goflow2 (JSON on stdout) --> Vector
+# Vector adds GeoIP for the remote (public) side of each flow, then ships to Loki.
+data_dir: /vector-data
+
+enrichment_tables:
+  geoip:
+    type: mmdb
+    path: /geoip/city.mmdb # DB-IP City Lite (CC BY 4.0), downloaded by the init container
+
+sources:
+  goflow2:
+    type: exec
+    mode: streaming
+    command: ["/shared/goflow2", "-listen=netflow://:2055", "-format=json", "-loglevel=warn"]
+    streaming:
+      respawn_on_exit: true
+    decoding:
+      codec: json
+
+transforms:
+  enrich:
+    type: remap
+    inputs: [goflow2]
+    drop_on_error: true
+    source: |
+      private = ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10",
+                 "127.0.0.0/8", "169.254.0.0/16", "224.0.0.0/4", "fc00::/7", "fe80::/10", "ff00::/8"]
+      src = string!(.src_addr)
+      dst = string!(.dst_addr)
+      src_local = ip_cidr_contains!(private, src)
+      dst_local = ip_cidr_contains!(private, dst)
+      # LAN<->LAN traffic has nothing to put on a map
+      if src_local && dst_local { abort }
+      .direction = if src_local { "out" } else if dst_local { "in" } else { "transit" }
+      .remote_ip = if src_local { dst } else { src }
+      .local_ip = if src_local { src } else if dst_local { dst } else { null }
+      .remote_port = if src_local { .dst_port } else { .src_port }
+      geo, err = get_enrichment_table_record("geoip", {"ip": .remote_ip})
+      if err == null {
+        .country = geo.country.iso_code
+        .country_name = geo.country.names.en
+        .city = geo.city.names.en
+        .lat = geo.location.latitude
+        .lon = geo.location.longitude
+      }
+      .country = .country || "unknown"
+      . = compact({
+        "direction": .direction, "proto": .proto, "remote_ip": .remote_ip, "remote_port": .remote_port,
+        "local_ip": .local_ip, "bytes": .bytes, "packets": .packets,
+        "country": .country, "country_name": .country_name, "city": .city, "lat": .lat, "lon": .lon,
+        "router": .sampler_address
+      })
+
+sinks:
+  loki:
+    type: loki
+    inputs: [enrich]
+    endpoint: http://loki.observability.svc.cluster.local:3100
+    encoding:
+      codec: json
+    labels:
+      job: netflow
+      direction: "{{ direction }}"
+      country: "{{ country }}"
+    out_of_order_action: accept
+    batch:
+      timeout_secs: 5

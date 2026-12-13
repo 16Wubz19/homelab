@@ -1,0 +1,57 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: jellyseerr
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: jellyseerr
+  interval: 1h
+  values:
+    controllers:
+      jellyseerr:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: ghcr.io/seerr-team/seerr
+              tag: latest@sha256:f4768de5f616248d723e05891f3345a1402123775d03bf0890dbfedc0831bda1
+            env:
+              TZ: America/New_York
+              LOG_LEVEL: debug
+            resources:
+              requests:
+                cpu: 20m
+                memory: 384Mi # actual use ~288Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 2Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.204/32
+        ports:
+          http:
+            port: 5055
+    route:
+      app:
+        hostnames:
+          - "jellyseerr.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 5055
+    persistence:
+      config:
+        existingClaim: jellyseerr
+        globalMounts:
+          - path: /app/config

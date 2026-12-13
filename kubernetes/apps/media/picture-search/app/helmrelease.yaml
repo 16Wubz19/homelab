@@ -1,0 +1,69 @@
+---
+# Picture search for the Jellyfin profile picker (2026-12-04): SearXNG image results (Google, Bing, Brave, Wikimedia...)
+# + a signed same-origin image fetch so the cropper can use them. Reached as jellyfin.example.com/wubz-pics/ through the
+# saltbox nginx (LAN) and the DMZ Caddy (internet; router ACL DMZ-IN needs .50.10 -> .215:5058).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: picture-search
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: picture-search
+  interval: 1h
+  values:
+    controllers:
+      picture-search:
+        strategy: RollingUpdate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: docker.io/library/python
+              tag: 3.13.11-alpine
+            command: ["python3", "-u", "/app/app.py"]
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: { path: /healthz, port: 8080 }
+                  periodSeconds: 30
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet: { path: /healthz, port: 8080 }
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests: { cpu: 10m, memory: 32Mi }
+              limits: { memory: 256Mi }
+        pod:
+          securityContext:
+            runAsUser: 65534
+            runAsGroup: 65534
+            runAsNonRoot: true
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+          - 10.0.50.10/32
+        ports:
+          http:
+            port: 5058
+            targetPort: 8080
+    persistence:
+      code:
+        type: configMap
+        name: picture-search-code
+        globalMounts:
+          - path: /app
+            readOnly: true

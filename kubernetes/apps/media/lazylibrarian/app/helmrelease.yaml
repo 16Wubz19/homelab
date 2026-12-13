@@ -1,0 +1,60 @@
+---
+# LazyLibrarian: wanted list of books -> Prowlarr (synced as an app) -> SABnzbd/qBittorrent -> /books (ebooks, Kavita
+# "Books") and /audiobooks (Audiobookshelf + Jellyfin "Audiobooks"). Readarr replacement. Added 2026-11-30.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: lazylibrarian
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: lazylibrarian
+  interval: 1h
+  values:
+    controllers:
+      lazylibrarian:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: lscr.io/linuxserver/lazylibrarian
+              tag: 28d2809c-ls400@sha256:cbacdbdbaf1eab86a0ecaffdc27cd788999ec0502c8ea0ffa972914e9a149f79
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+            resources:
+              requests:
+                cpu: 10m
+                memory: 192Mi
+              limits:
+                memory: 1Gi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.215
+          lbipam.cilium.io/sharing-key: arr
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          http:
+            port: 5299
+    persistence:
+      config:
+        existingClaim: lazylibrarian
+        globalMounts:
+          - path: /config
+      main:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /data/main
+      media-links:
+        type: configMap
+        name: lazylibrarian-media-links
+        defaultMode: 0755
+        globalMounts:
+          - path: /custom-cont-init.d
+            readOnly: true

@@ -1,0 +1,53 @@
+---
+# Nightly mariadb-dump of RomM to the NAS: /mnt/main/Media/backups/k8s/<date>/media-romm.sql.gz (4 days).
+# The backups folder also goes offsite (encrypted Google Drive sync, 06:00 PT).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: romm-db-backup
+  annotations:
+    kustomize.toolkit.fluxcd.io/substitute: disabled # shell ${VARS} below are not Flux variables
+spec:
+  schedule: "25 4 * * *"
+  timeZone: America/New_York
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: backup
+              image: docker.io/library/mariadb:11.8
+              env:
+                - name: MYSQL_PWD
+                  valueFrom:
+                    secretKeyRef: { name: romm, key: DB_PASSWD }
+              command: ["/bin/bash", "-c"]
+              args:
+                - |
+                  set -u
+                  DAY=$(date +%Y-%m-%d); OUT="/backup/k8s/${DAY}"; F="$OUT/media-romm.sql.gz"
+                  fail() { curl -s -m 10 -o /dev/null -d "RomM DB backup FAILED: $1" http://ntfy.default.svc.cluster.local/saltbox-watchdog || true; exit 1; }
+                  mkdir -p "$OUT" || fail "cannot create $OUT on the NAS"
+                  set -o pipefail
+                  mariadb-dump -h romm-mariadb -u romm --single-transaction romm | gzip > "$F.part" || fail "mariadb-dump failed"
+                  [ "$(stat -c %s "$F.part")" -gt 1000 ] || fail "dump is suspiciously small"
+                  mv "$F.part" "$F" || fail "rename failed"
+                  echo "backed up: $(ls -l "$F" | awk '{printf "%.1f MB", $5/1048576}')"
+                  find /backup/k8s -name 'media-romm.sql.gz' -mtime +3 -delete
+                  find /backup/k8s -mindepth 1 -maxdepth 1 -type d -empty -delete
+              resources:
+                requests:
+                  cpu: 50m
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - { name: nas, mountPath: /backup, subPath: backups }
+          volumes:
+            - name: nas
+              nfs: { server: 10.0.10.89, path: /mnt/main/Media }

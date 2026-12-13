@@ -1,0 +1,72 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: whisper
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: whisper
+  interval: 1h
+  values:
+    controllers:
+      whisper:
+        replicas: 1
+        containers:
+          app:
+            image:
+              repository: onerahmet/openai-whisper-asr-webservice
+              tag: v1.11.0@sha256:ee1be3f75828d009517d1f27be2a6a52d0ca5e8e9f6a0d75ed65fd492fa25810
+            env:
+              ASR_MODEL: base
+            resources:
+              requests:
+                cpu: 100m
+                memory: 640Mi # actual use ~488Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                cpu: "4" # Bazarr WhisperAI fallback for ~200 movies (2026-12-02): keep Live TV/ErsatzTV CPU free on the shared node
+                memory: 4Gi
+      proxy:
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: docker.io/library/nginx
+              tag: alpine
+            resources:
+              requests:
+                cpu: 5m
+              limits:
+                memory: 64Mi
+    service:
+      app:
+        # bazarr's whisperai provider still points at the Docker names
+        forceRename: whisper
+        controller: whisper
+        ports:
+          http:
+            port: 9000
+      proxy:
+        forceRename: whisper-proxy
+        controller: proxy
+        ports:
+          http:
+            port: 80
+    persistence:
+      cache:
+        type: emptyDir
+        advancedMounts:
+          whisper:
+            app:
+              - path: /root/.cache
+      nginx:
+        type: configMap
+        name: whisper-proxy-config
+        advancedMounts:
+          proxy:
+            app:
+              - path: /etc/nginx/nginx.conf
+                subPath: nginx.conf
+                readOnly: true

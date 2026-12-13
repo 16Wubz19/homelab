@@ -1,0 +1,58 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: speedtest-tracker
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: speedtest-tracker
+  interval: 1h
+  values:
+    controllers:
+      speedtest-tracker:
+        replicas: 1
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: lscr.io/linuxserver/speedtest-tracker
+              tag: latest@sha256:132d35a355474be17822e2ff3df4866407187ca978a768935fea06f52ae24493
+            env:
+              TZ: America/New_York
+              PUID: "1000"
+              PGID: "1000"
+              APP_URL: https://speedtest.${SECRET_DOMAIN}
+              DB_CONNECTION: sqlite
+              SPEEDTEST_SCHEDULE: "0 * * * *"
+            envFrom:
+              - secretRef:
+                  name: speedtest-tracker
+            resources:
+              requests:
+                cpu: 10m
+                memory: 256Mi # actual use ~169Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 512Mi
+    service:
+      app:
+        ports:
+          http:
+            port: 80
+    route:
+      app:
+        hostnames:
+          - "speedtest.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 80
+    persistence:
+      config:
+        existingClaim: speedtest-tracker
+        globalMounts:
+          - path: /config

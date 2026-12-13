@@ -1,0 +1,92 @@
+---
+# Router NetFlow -> goflow2 -> Vector (GeoIP) -> Loki. Grafana "Network Traffic Map" reads it.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: netflow
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: netflow
+  interval: 1h
+  values:
+    controllers:
+      netflow:
+        replicas: 1
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        pod:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            fsGroup: 65532
+        initContainers:
+          # goflow2 is a static binary; Vector runs it as a child process (exec source)
+          goflow2:
+            image:
+              repository: docker.io/netsampler/goflow2
+              tag: v2.2.7@sha256:b8fdc8f3666b05b0022ada3a3c8c50dcde97f7d19e3f42d050695fa0571fb952
+            command: ["sh", "-c", "cp /goflow2 /shared/goflow2 && chmod 755 /shared/goflow2"]
+          # DB-IP City Lite, free (CC BY 4.0). This month's file appears a few days in, so fall back to last month.
+          geoip:
+            image:
+              repository: docker.io/curlimages/curl
+              tag: 8.22.0@sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777
+            command:
+              - sh
+              - -c
+              - |
+                set -e
+                last=$(date -d "@$(( $(date -d "$(date +%Y-%m-01)" +%s) - 86400 ))" +%Y-%m)
+                for m in $(date +%Y-%m) $last; do
+                  if curl -fsSL "https://download.db-ip.com/free/dbip-city-lite-$m.mmdb.gz" | gunzip > /geoip/city.mmdb; then
+                    echo "using dbip-city-lite-$m"; exit 0
+                  fi
+                done
+                echo "GeoIP download failed"; exit 1
+        containers:
+          app:
+            image:
+              repository: docker.io/timberio/vector
+              tag: 0.58.0-distroless-static@sha256:f41132f3675185e4b63ef608ba3d6b6406727d8fe57169c495696ac610a7d1dc
+            args: ["--config", "/etc/vector/vector.yaml"]
+            resources:
+              requests:
+                cpu: 20m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+    service:
+      app:
+        type: LoadBalancer
+        annotations:
+          lbipam.cilium.io/ips: 10.0.10.219
+        externalTrafficPolicy: Local
+        loadBalancerSourceRanges:
+          - 10.0.10.0/24
+        ports:
+          netflow:
+            port: 2055
+            protocol: UDP
+    persistence:
+      config:
+        type: configMap
+        name: netflow-vector
+        globalMounts:
+          - path: /etc/vector/vector.yaml
+            subPath: vector.yaml
+            readOnly: true
+      shared:
+        type: emptyDir
+        globalMounts:
+          - path: /shared
+      geoip:
+        type: emptyDir
+        globalMounts:
+          - path: /geoip
+      data:
+        type: emptyDir
+        globalMounts:
+          - path: /vector-data

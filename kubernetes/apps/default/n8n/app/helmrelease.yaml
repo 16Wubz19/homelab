@@ -1,0 +1,82 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: n8n
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: n8n
+  interval: 1h
+  values:
+    controllers:
+      n8n:
+        replicas: 1
+        strategy: Recreate
+        pod:
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+        containers:
+          app:
+            image:
+              # Docker Hub copy of the same image; Renovate can't query docker.n8n.io
+              repository: docker.io/n8nio/n8n
+              tag: 2.38.7@sha256:a8c95f75c6fdf65f5f2b7a7b354744eaa1c62bb911b5c00af6499c3f38e4cd32
+            env:
+              GENERIC_TIMEZONE: America/New_York
+              TZ: America/New_York
+              N8N_HOST: n8n.${SECRET_DOMAIN}
+              N8N_PORT: "5678"
+              N8N_PROTOCOL: https
+              N8N_SECURE_COOKIE: "true"
+              N8N_USER_MANAGEMENT_DISABLED: "true"
+              WEBHOOK_URL: https://n8n.${SECRET_DOMAIN}/
+            envFrom:
+              - secretRef:
+                  name: n8n
+            resources:
+              requests:
+                cpu: 50m
+                memory: 640Mi # actual use ~451Mi (2026-11-28); request=limit had the node 98% reserved
+              limits:
+                memory: 1Gi
+    service:
+      app:
+        ports:
+          http:
+            port: 5678
+    route:
+      app:
+        hostnames:
+          - "n8n.${SECRET_DOMAIN}"
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: 5678
+    persistence:
+      data:
+        existingClaim: n8n
+        globalMounts:
+          - path: /home/node/.n8n
+      files:
+        type: emptyDir
+        globalMounts:
+          - path: /files
+      nas:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/main/Media
+        globalMounts:
+          - path: /mnt/nas
+      nas2:
+        type: nfs
+        server: 10.0.10.89
+        path: /mnt/hdd/Media
+        globalMounts:
+          - path: /mnt/nas2

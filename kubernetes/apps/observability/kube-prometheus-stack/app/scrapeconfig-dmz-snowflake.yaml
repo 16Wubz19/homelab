@@ -1,0 +1,14 @@
+---
+# Tor Snowflake proxy on the DMZ edge VM (2026-12-10): ~/edge/compose.yaml service "snowflake", metrics :9999
+# (ufw allows only 10.0.10.0/24). Dashboard: Network/Snowflake (grafana network/snowflake.json).
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: ScrapeConfig
+metadata:
+  name: dmz-snowflake
+spec:
+  scrapeInterval: 60s
+  metricsPath: /internal/metrics
+  staticConfigs:
+    - targets: ["10.0.50.10:9999"]
+      labels:
+        job: dmz-snowflake
